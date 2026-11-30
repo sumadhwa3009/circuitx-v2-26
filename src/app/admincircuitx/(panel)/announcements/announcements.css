@@ -10,9 +10,17 @@
 .nacts { display: flex; flex-wrap: wrap; gap: 8px; }
 .nacts form { margin: 0; }
 .aform { display: grid; gap: 18px; max-width: 720px; }
+.aform select.ainput {
+  color-scheme: dark;
+}
+
+.aform select.ainput option {
+  background: var(--panel);
+  color: var(--text);
+}
 .afield { display: grid; gap: 6px; font-weight: 600; color: #fff; }
 .afield small { font-weight: 400; color: var(--muted); }
-textarea.ainput { padding: 10px 12px; min-height: 130px; resize: vertical; line-height: 1.5; }
+textarea.ainput { padding: 10px 12px; min-height: 130px; resize: vertical; line-height: 1.5;}
 select.ainput { cursor: pointer; }
 .arow { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .acheck { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); cursor: pointer; }

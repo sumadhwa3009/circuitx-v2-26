@@ -36,4 +36,4 @@
 .crop-canvas:active { cursor: grabbing; }
 .crop-zoom { display: grid; gap: 6px; width: 100%; font-weight: 600; color: #fff; }
 .crop-zoom input { width: 100%; accent-color: #19e68c; }
-.crop-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+.crop-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }   

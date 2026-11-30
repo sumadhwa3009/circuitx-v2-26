@@ -30,8 +30,13 @@ export const faqs: Faq[] = [
     featured: true,
   },
   {
+    q: "Can we submit two ideas?",
+    a: "No. Each team can submit only one idea, and it must be on the official PPT template.",
+    featured: true,
+  },
+  {
     q: "How does shortlisting work?",
-    a: "You submit your idea on the official PPT template between 20 and 30 November. The organising committee evaluates the submissions and shortlists the top 20 teams, 10 from each theme. The shortlist is announced on 10 December.",
+    a: "You submit your idea on the official PPT template by 5 December. The organising committee evaluates the submissions and shortlists the top 20 teams, 10 from each theme. The shortlist is announced on 10 December.",
   },
   {
     q: "Where is the event held?",

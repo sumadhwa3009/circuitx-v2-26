@@ -19,8 +19,8 @@ const GEM_SPOTS = [
 
 const stops = [
   { t: "Form Your Team", d: "Gather 2 to 4 members. Mixed-college and mixed-branch teams are allowed. Pick one of the two themes." },
-  { t: "Submit Your Idea", d: "Register on Unstop (free) and submit your idea on the official PPT template between 20 and 30 November. Choose your own problem, as there are no problem statements." },
-  { t: "Get Shortlisted", d: "The shortlist is announced by 10 December. Up to 10 teams per theme move on, so at most 20 teams reach the finale." },
+  { t: "Submit Your Idea", d: "Register on Unstop (free) and submit your idea on the official PPT template by 5th December. Choose your own problem, as there are no problem statements." },
+  { t: "Get Shortlisted", d: "The shortlist is announced by 10th December. Up to 10 teams per theme move on, so at most 20 teams reach the finale." },
   { t: "Confirm Your Spot", d: "Shortlisted teams pay the Round 2 fee: ₹1,000 per team, or ₹750 if at least one member is from IEEE CAS or PES." },
   { t: "Build for 16 Hours", d: "On 19 and 20 December, build your prototype overnight at the APJ Abdul Kalam Lab, BMSIT&M. A surprise awaits during the build." },
   { t: "Present Your Prototype", d: "Demonstrate your working prototype at the end of the build and show what you made." },
