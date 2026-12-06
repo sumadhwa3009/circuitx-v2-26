@@ -6,6 +6,7 @@
 export const MODULES = [
   { key: "team.manage", label: "Team management", desc: "Organiser submissions, the organisers form and the teams list" },
   { key: "announcements.manage", label: "Announcements", desc: "Publish updates on the home page and as a popup" },
+  { key: "timer.manage", label: "Build timer", desc: "Pause, extend and send messages on the live /timer screen" },
 ] as const;
 
 export const MODULE_KEYS: string[] = MODULES.map((m) => m.key);

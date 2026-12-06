@@ -1,0 +1,218 @@
+/* /timer: a big-screen build clock in the Santa Doom world. Colour shifts as the 16 hours run out. */
+.tm {
+  --tc: var(--emerald);
+  position: relative;
+  isolation: isolate;
+  min-height: 100svh;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  overflow: hidden;
+  background:
+    radial-gradient(70% 55% at 50% 38%, color-mix(in srgb, var(--tc) 18%, transparent), transparent 72%),
+    linear-gradient(180deg, var(--night), #0b1740 70%, #0d1c4d);
+}
+.tm[data-tone="amber"] { --tc: var(--amber); }
+.tm[data-tone="ember"] { --tc: var(--ember); }
+
+.tm-grid {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--tc) 9%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--tc) 9%, transparent) 1px, transparent 1px);
+  background-size: 56px 56px;
+  -webkit-mask-image: radial-gradient(75% 65% at 50% 40%, #000, transparent);
+  mask-image: radial-gradient(75% 65% at 50% 40%, #000, transparent);
+}
+
+.tm-top {
+  position: relative;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px var(--pad);
+}
+.tm-top .logo { margin: -22px -40px -22px -46px; }
+@media (max-width: 600px) {
+  .tm-top .logo img { height: 58px !important; }
+  .tm-top .logo { margin: -16px -30px -16px -34px; }
+}
+
+.tm-main {
+  position: relative;
+  z-index: 5;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 22px;
+  padding: 0 var(--pad) clamp(130px, 17vw, 210px);
+  text-align: center;
+}
+
+.tm-lead {
+  font: 600 clamp(1rem, 2.2vw, 1.5rem)/1.2 var(--f-display);
+  letter-spacing: .06em;
+  color: var(--tc);
+  text-shadow: 0 2px 14px rgba(0, 0, 0, .8);
+}
+
+/* the clock: the one big moment on the page */
+.tm-clock { display: flex; align-items: flex-start; justify-content: center; gap: clamp(2px, 1vw, 14px); }
+.tm-unit { position: relative; display: flex; align-items: flex-start; gap: clamp(2px, 1vw, 14px); }
+.tm-cell { display: grid; justify-items: center; gap: 8px; min-width: clamp(84px, 22vw, 330px); }
+.tm-cell b {
+  font: 900 clamp(4.2rem, 19vw, 17rem)/.88 var(--f-display);
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+  text-shadow: 0 0 40px color-mix(in srgb, var(--tc) 65%, transparent), 0 8px 0 rgba(0, 0, 0, .35);
+}
+.tm-cell span {
+  font: 500 clamp(.7rem, 1.4vw, 1rem)/1 var(--f-mono);
+  letter-spacing: .12em;
+  color: var(--steel);
+}
+.tm-sep {
+  font: 900 clamp(3.6rem, 16vw, 14rem)/.88 var(--f-display);
+  font-style: normal;
+  color: var(--tc);
+  animation: blink 1s steps(1) infinite;
+}
+.tm[data-pulse="1"] .tm-cell b { animation: tmBeat 1s ease-in-out infinite; }
+@keyframes tmBeat { 50% { transform: scale(1.035); } }
+
+/* progress: a circuit trace with the six gauntlet stones */
+.tm-track-wrap { width: min(1000px, 86vw); margin-top: clamp(14px, 3vw, 40px); }
+.tm-track { position: relative; height: 44px; }
+.tm-line, .tm-fill { position: absolute; left: 0; top: 50%; height: 4px; transform: translateY(-50%); border-radius: 4px; }
+.tm-line { right: 0; background: rgba(255, 255, 255, .14); }
+.tm-fill {
+  background: linear-gradient(90deg, var(--emerald), var(--amber));
+  box-shadow: 0 0 14px var(--tc);
+  transition: width 1s linear;
+}
+.tm-marks { position: relative; height: 30px; margin-top: 6px; }
+.tm-mark {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  padding-top: 8px;
+  font: 500 clamp(.72rem, 1.3vw, .95rem)/1 var(--f-mono);
+  color: var(--steel);
+  white-space: nowrap;
+}
+.tm-mark::before { content: ""; position: absolute; left: 50%; top: 0; width: 2px; height: 6px; background: rgba(255, 255, 255, .35); }
+.tm-mark.first { transform: none; }
+.tm-mark.first::before { left: 0; }
+.tm-mark.last { transform: translateX(-100%); }
+.tm-mark.last::before { left: auto; right: 0; }
+
+.tm-banner {
+  padding: 12px 22px;
+  border-left: 4px solid var(--amber);
+  background: rgba(255, 179, 71, .12);
+  font: 800 clamp(1.3rem, 3vw, 2.2rem)/1.1 var(--f-display);
+  color: #fff;
+}
+.tm-sync { min-height: 1.2em; font: 400 .8rem/1 var(--f-mono); color: rgba(174, 184, 199, .6); }
+
+.tm-village {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  z-index: 4;
+  width: 100%;
+  height: clamp(110px, 18vw, 220px);
+  pointer-events: none;
+}
+
+/* end screen */
+.tm-end h1 {
+  font-size: clamp(3.6rem, 14vw, 12rem);
+  text-transform: uppercase;
+  color: var(--amber);
+  text-shadow: 0 0 40px rgba(255, 179, 71, .5);
+}
+.tm-end p { margin: 18px auto 0; max-width: 34ch; font-size: clamp(1.1rem, 2.2vw, 1.6rem); color: #e8eef6; }
+
+/* last ten seconds: one giant number */
+.tm-final {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  background: rgba(4, 6, 26, .88);
+  backdrop-filter: blur(6px);
+}
+.tm-final b {
+  font: 900 min(62vw, 76vh)/.9 var(--f-display);
+  font-variant-numeric: tabular-nums;
+  color: var(--ember);
+  text-shadow: 0 0 60px rgba(255, 90, 44, .7);
+  animation: tmPop 1s ease-out;
+}
+@keyframes tmPop { from { transform: scale(1.35); opacity: .2; } }
+
+@media (max-width: 600px) {
+  .tm-cell { min-width: 26vw; }
+  .tm-track { height: 38px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tm[data-pulse="1"] .tm-cell b, .tm-final b { animation: none; }
+  .tm-fill { transition: none; }
+}
+
+/* admin controls: paused state and organiser message */
+.tm[data-paused="1"] .tm-sep { animation: none; }
+.tm[data-paused="1"] .tm-cell b { opacity: .85; }
+.tm-msg {
+  max-width: min(760px, 90vw);
+  padding: 12px 22px;
+  border-left: 4px solid var(--emerald);
+  background: rgba(25, 230, 140, .1);
+  font: 700 clamp(1.1rem, 2.4vw, 1.7rem)/1.25 var(--f-display);
+  color: #fff;
+}
+
+/* ---- refinements: centred larger logo, countdown lower, clearer progress line ---- */
+.tm-top { justify-content: center; padding-top: 16px; padding-bottom: 0; }
+.tm-top .logo { margin: -38px -66px -38px -66px; }
+@media (max-width: 600px) {
+  .tm-top .logo img { height: 92px !important; }
+  .tm-top .logo { margin: -26px -46px -26px -46px; }
+}
+.tm-main { padding-top: clamp(36px, 10vh, 120px); }
+
+.tm-track { height: 48px; }
+.tm-line, .tm-fill { height: 6px; }
+.tm-line { background: rgba(196, 210, 230, .55); box-shadow: 0 0 12px rgba(196, 210, 230, .28); }
+.tm-fill { box-shadow: 0 0 18px var(--tc); }
+.tm .gem-pin:not(.lit)::before { box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .65), inset 0 -5px 8px rgba(0, 0, 0, .5); }
+.tm-mark { color: #dbe3ef; }
+.tm-mark::before { height: 9px; background: rgba(255, 255, 255, .75); }
+
+/* organiser message: floats over the village art below the gauntlet rail, so it never pushes the layout */
+.tm-msg {
+  position: absolute;
+  left: 50%;
+  bottom: clamp(18px, 4vw, 54px);
+  transform: translateX(-50%);
+  z-index: 6;
+  width: max-content;
+  max-width: min(760px, 90vw);
+  text-align: center;
+  background: rgba(4, 6, 26, .78);
+  backdrop-filter: blur(6px);
+  box-shadow: 0 10px 30px -10px rgba(0, 0, 0, .8);
+}
+
+/* surprise text takes over the message spot */
+.tm-msg.is-surprise { border-left-color: var(--amber); background: rgba(38, 22, 4, .84); }
+
+/* party popper canvas, above everything including the final countdown */
+.tm-confetti { position: fixed; inset: 0; z-index: 70; width: 100%; height: 100%; pointer-events: none; }

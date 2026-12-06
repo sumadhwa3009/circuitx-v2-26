@@ -1,0 +1,20 @@
+.tgrid { display: grid; gap: 16px; }
+.tcard { display: grid; gap: 14px; padding: 20px; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); }
+.tcard h2 { margin: 0; }
+.tcard-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 24px; }
+.ts-read { display: grid; gap: 6px; justify-items: start; }
+.ts-read b { font: 900 clamp(2.4rem, 8vw, 3.6rem)/1 var(--f-display); font-variant-numeric: tabular-nums; color: #fff; }
+.ts-read span:last-child { color: var(--muted); font-size: .9rem; }
+.trow2 { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.trow2 form { margin: 0; }
+.tfield { display: grid; gap: 6px; font-weight: 600; color: #fff; }
+.tfield small { font-weight: 400; color: var(--muted); }
+.tform { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+.tform .ainput { width: 120px; }
+.tform.wide .ainput { flex: 1 1 280px; width: auto; min-width: 0; }
+.tdanger { padding: 14px 16px; border-radius: 14px; border: 1px solid rgba(255,90,44,.35); background: rgba(255,90,44,.06); }
+.tdanger summary { cursor: pointer; font-weight: 600; color: #ff9b80; }
+.tdanger form { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 12px; }
+.tsched { display: grid; gap: 4px; color: var(--muted); font-size: .9rem; }
+.tsched b { color: #fff; font-weight: 600; }
+.tform .ainput[type="datetime-local"] { width: 230px; }

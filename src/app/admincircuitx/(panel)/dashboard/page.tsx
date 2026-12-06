@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, CalendarDays, MapPin, Megaphone, ShieldCheck, Users } from "lucide-react";
+import { ArrowRight, CalendarDays, MapPin, Megaphone, ShieldCheck, Users, Timer } from "lucide-react";
 import { AdminLogo } from "@/components/admin/AdminLogo";
 import { can, requireAdmin } from "@/lib/auth/permissions";
 import { event } from "@/config/event";
@@ -25,6 +25,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     { href: "/admincircuitx/team", title: "Team management", desc: "Organiser submissions, the organisers form and team categories", Icon: Users, show: can(admin, "team.manage") },
     { href: "/admincircuitx/announcements", title: "Announcements", desc: "Publish updates shown on the home page and as a popup", Icon: Megaphone, show: can(admin, "announcements.manage") },
     { href: "/admincircuitx/admins", title: "Admins", desc: "Choose who can sign in and which modules they manage", Icon: ShieldCheck, show: admin.role === "super_admin" },
+    { href: "/admincircuitx/timer", title: "Build timer", desc: "Pause, extend or message the live 16-hour clock", Icon: Timer, show: can(admin, "timer.manage") },
   ].filter((m) => m.show);
 
   return (

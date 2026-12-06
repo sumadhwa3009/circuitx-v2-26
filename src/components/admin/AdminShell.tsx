@@ -2,13 +2,13 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, ListOrdered, LogOut, Megaphone, Menu, ShieldCheck, Users, X } from "lucide-react";
+import { LayoutDashboard, ListOrdered, LogOut, Megaphone, Menu, ShieldCheck, Users, Timer, X } from "lucide-react";
 import { ActionForm, SubmitButton } from "@/components/ui/ActionForm";
 import { SessionGuard } from "@/components/auth/SessionGuard";
 import { AdminLogo } from "@/components/admin/AdminLogo";
 import { POLICY } from "@/lib/session-policy";
 
-const ICONS = { overview: LayoutDashboard, team: Users, teams: ListOrdered, announcements: Megaphone, admins: ShieldCheck } as const;
+const ICONS = { overview: LayoutDashboard, team: Users, teams: ListOrdered, announcements: Megaphone, timer: Timer, admins: ShieldCheck } as const;
 export type NavItem = { href: string; label: string; icon: keyof typeof ICONS };
 
 export type Profile = {
