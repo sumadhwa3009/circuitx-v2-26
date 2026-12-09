@@ -30,7 +30,7 @@ export default function Privacy() {
         <li>The team you belong to and your designation</li>
         <li>Optional details: LinkedIn, Instagram or GitHub links, branch, year of study and T-shirt size</li>
       </ul>
-      <p><b>Participants.</b> Registration and idea submission for the hackathon take place on Unstop. Unstop&apos;s own privacy policy applies to what you give them. We may receive your registration details from Unstop to run the event.</p>
+      <p><b>Participants.</b> Registration and idea submission for the hackathon take place on Unstop, and Unstop&apos;s own privacy policy applies to what you give them. If your team is shortlisted, the organisers import a list from Unstop containing your name, email address, mobile number, college, team name, role in the team and the link to your idea presentation. We use it only to run CircuitX&apos;26: contacting you, confirming your place, check-in and logistics. It is visible only to authorised organisers and is never shown publicly. Apart from the team name, team leader's name, theme and shortlist status of shortlisted teams, which are published on the Shortlist page, this information is visible only to authorised organisers and is never shown publicly.</p>
       <p><b>Administrators.</b> Authorised organisers who manage the website sign in with Google. We store their email address and the permissions they have been given.</p>
 
       <h2>3. Google user data</h2>

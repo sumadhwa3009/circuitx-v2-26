@@ -13,9 +13,9 @@ export const event = {
   institution: "BMS Institute of Technology and Management",
   institutionShort: "BMSIT&M",
   organisers: [
-  { id: "pes", name: "IEEE Power & Energy Society", short: "IEEE PES", logo: null as string | null, email: "ieeepes.bmsit@gmail.com" as string },
-  { id: "cas", name: "IEEE Circuits and Systems Society", short: "IEEE CASS", logo: null as string | null, email: "cassbmsit@gmail.com" as string },
-],
+    { id: "pes", name: "IEEE Power & Energy Society", short: "IEEE PES", logo: null as string | null, email: "ieeepes.bmsit@gmail.com" as string },
+    { id: "cas", name: "IEEE Circuits and Systems Society", short: "IEEE CASS", logo: null as string | null, email: "cassbmsit@gmail.com" as string },
+  ],
   venue: {
     name: "APJ Abdul Kalam Laboratory",
     block: "Sir C V Raman Block",
@@ -32,7 +32,7 @@ export const event = {
   team: { min: 2, max: 4 },
   eligibility: "Open to students from all colleges and universities, across all academic branches and academic years.",
   registration: {
-    status: "open" as RegistrationStatus,
+    status: "closed" as RegistrationStatus,
     unstopUrl: "https://unstop.com/p/circuitx-bms-institute-of-technology-and-management-bmsitm-bangalore-1811526", // single source for every registration button
     pptTemplateUrl: "https://docs.google.com/presentation/d/1PeX-Um33cy2XsQI6503K0eRa2mSDGFT6WK3JZGqIT2o/edit?usp=sharing", // download link appears only when this is set
     deadline: null as string | null,
@@ -43,18 +43,20 @@ export const event = {
     pncurl: "https://drive.google.com/file/d/1T5fq986PasmjRI5enxbhbYJQ4dymu1ac/view?usp=sharing", // privacy notice URL
   },
   social: [
-  { id: "pes-instagram", label: "IEEE PES Instagram", url: "https://www.instagram.com/ieee.pes_bmsit/" },
-  { id: "cas-instagram", label: "IEEE CASS Instagram", url: "https://www.instagram.com/ieee_cass_bmsit/" },
-  { id: "pes-linkedin", label: "IEEE PES LinkedIn", url: "https://www.linkedin.com/company/ieee-pes-bmsit" },
-  { id: "cas-linkedin", label: "IEEE CASS LinkedIn", url: "" },
-] as { id: string; label: string; url: string }[],
-  contact: { email: "ieeepes.bmsit@gmail.com", committee: "IEEE PES x IEEE CASS", 
-  persons: [
-    { name: "Aditya", role: "Chair, IEEE CASS", phone: "+91 91139 20283" },
-    { name: "Mehak R Shashidar", role: "Chair, IEEE PES", phone: "+91 95133 31788" },
-    { name: "Sumadhwa V", role: "Event Coordinator", phone: "+91 9113679843" }
-  
-  ] as { name: string; role: string; phone?: string }[] },
+    { id: "pes-instagram", label: "IEEE PES Instagram", url: "https://www.instagram.com/ieee.pes_bmsit/" },
+    { id: "cas-instagram", label: "IEEE CASS Instagram", url: "https://www.instagram.com/ieee_cass_bmsit/" },
+    { id: "pes-linkedin", label: "IEEE PES LinkedIn", url: "https://www.linkedin.com/company/ieee-pes-bmsit" },
+    { id: "cas-linkedin", label: "IEEE CASS LinkedIn", url: "" },
+  ] as { id: string; label: string; url: string }[],
+  contact: {
+    email: "ieeepes.bmsit@gmail.com", committee: "IEEE PES x IEEE CASS",
+    persons: [
+      { name: "Aditya", role: "Chair, IEEE CASS", phone: "+91 91139 20283" },
+      { name: "Mehak R Shashidar", role: "Chair, IEEE PES", phone: "+91 95133 31788" },
+      { name: "Sumadhwa V", role: "Event Coordinator", phone: "+91 9113679843" }
+
+    ] as { name: string; role: string; phone?: string }[]
+  },
 } as const;
 
 export const registrationCopy: Record<RegistrationStatus, { label: string; helper: string; enabled: boolean }> = {

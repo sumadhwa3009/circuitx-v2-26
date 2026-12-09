@@ -87,3 +87,8 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
 }
+
+/* native controls: dark dropdown lists and date pickers, readable text */
+input, select, textarea, button { color-scheme: dark; }
+select, option, optgroup { background-color: #0e1430; color: #e8eef6; }
+option:checked { background-color: #19e68c; color: #04061a; }

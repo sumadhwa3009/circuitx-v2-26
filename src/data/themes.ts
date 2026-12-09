@@ -7,7 +7,7 @@ export const themes = [
     summary:
       "Build energy, environment and resource solutions for a more sustainable and efficient future.",
     description:
-      "This theme focuses on developing innovative solutions that contribute to a more sustainable, efficient and technologically advanced future. It explores challenges across energy, environmental sustainability, resource optimisation, intelligent infrastructure and sustainable living through the integration of engineering and digital technologies. Participants can develop hardware, software or hybrid solutions using IoT, data analytics, automation, embedded systems and other emerging technologies to address real-world challenges in energy, environment and society.",
+      "This theme focuses on developing innovative solutions that contribute to a more sustainable, efficient and technologically advanced future. It explores challenges across energy, environmental sustainability, resource optimisation, intelligent infrastructure and sustainable living through the integration of engineering and digital technologies. Participants can develop hardware - software or hybrid solutions using IoT, data analytics, automation, embedded systems and other emerging technologies to address real-world challenges in energy, environment and society.",
     areas: [
       "Renewable Energy and Clean Energy Technologies",
       "Smart Energy Management and Optimisation",

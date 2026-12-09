@@ -20,6 +20,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
   if (can(admin, "announcements.manage")) nav.push({ href: "/admincircuitx/announcements", label: "Announcements", icon: "announcements" });
   if (isSuper) nav.push({ href: "/admincircuitx/admins", label: "Admins", icon: "admins" });
   if (can(admin, "timer.manage")) nav.push({ href: "/admincircuitx/timer", label: "Build timer", icon: "timer" });
+  if (can(admin, "participants.manage")) nav.push({ href: "/admincircuitx/participants", label: "Participants", icon: "participants" });
 
   // The admin's own organiser-form entry (if they filled it) gives the name and the uploaded photo.
   const supabase = await createClient();
