@@ -56,7 +56,7 @@ export default async function Shortlist() {
 
   return (
     <>
-      <PageBanner art="santa" title="Shortlisted teams" intro="The teams moving on to the 16-hour final round of CircuitX'26." />
+      <PageBanner art="santa" title="The Survivors" intro="The teams moving on to the 16-hour final round of CircuitX'26." />
       <section className="sec sec-deep">
         <div className="wrap">
           {!data.published ? (
