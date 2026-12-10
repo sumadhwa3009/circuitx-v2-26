@@ -181,7 +181,7 @@ export function ShortlistBoard({ rows }: { rows: Row[] }) {
                 </div>
                 <span className="sl-badge">{waitShown.length} {waitShown.length === 1 ? "team" : "teams"}</span>
               </div>
-              <p className="sl-lead">If a shortlisted team withdraws or does not pay the Round 2 fee in time, the next waitlisted team in its theme is offered the place, in the order shown.</p>
+              <p className="sl-lead">If a shortlisted team withdraws or does not pay the Round 2 fee in time, the next waitlisted team in its theme is offered the place.</p>
               {themesShown.map((th) => {
                 const list = waitShown
                   .filter((r) => r.theme === th)
