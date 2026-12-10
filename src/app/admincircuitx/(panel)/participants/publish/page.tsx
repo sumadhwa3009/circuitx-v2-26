@@ -20,9 +20,9 @@ export default async function Publish({ searchParams }: { searchParams: Promise<
   const supabase = await createClient();
   const [{ data: s }, { data: rows }] = await Promise.all([
     supabase.from("shortlist_settings").select("*").eq("key", "shortlist").maybeSingle(),
-    supabase.from("participant_teams").select("id, name, theme, status, waitlist_rank").order("theme").order("name"),
+    supabase.from("participant_teams").select("id, name, theme, status, waitlist_rank, is_test").order("theme").order("name"),
   ]);
-  const teams = (rows ?? []) as Team[];
+  const teams = ((rows ?? []) as (Team & { is_test: boolean })[]).filter((t) => !t.is_test);
   const live = (th: string) => teams.filter((t) => t.theme === th && (t.status === "shortlisted" || t.status === "confirmed")).length;
   const waiting = teams.filter((t) => t.status === "waitlisted");
 

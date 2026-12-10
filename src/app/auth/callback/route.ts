@@ -18,5 +18,7 @@ export async function GET(request: Request) {
       return res;
     }
   }
-  return NextResponse.redirect(`${origin}/admincircuitx?error=auth`);
+  // a failed sign-in goes back to the page it started from
+  const back = next.startsWith("/portal") ? "/portal" : next.startsWith("/join-team") ? "/join-team" : "/admincircuitx";
+  return NextResponse.redirect(`${origin}${back}?error=auth`);
 }

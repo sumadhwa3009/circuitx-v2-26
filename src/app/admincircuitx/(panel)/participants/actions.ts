@@ -110,7 +110,7 @@ export async function setShortlistPublished(formData: FormData) {
   const { data: s } = await supabase.from("shortlist_settings").select("published_at").eq("key", "shortlist").maybeSingle();
   if (!s) pubDone("missing");
   if (publish) {
-    const { count } = await supabase.from("participant_teams").select("id", { count: "exact", head: true }).in("status", ["shortlisted", "confirmed"]);
+    const { count } = await supabase.from("participant_teams").select("id", { count: "exact", head: true }).eq("is_test", false).in("status", ["shortlisted", "confirmed"]);
     if (!count) pubDone("empty");
   }
   const patch: Record<string, unknown> = { is_published: publish, updated_by: admin.email };
@@ -155,4 +155,122 @@ export async function saveWaitlistOrder(formData: FormData) {
   }
   await supabase.from("audit_log").insert({ actor_email: admin.email, action: "shortlist.waitlist_order", entity: "participant_teams", details: { teams: updates.length } });
   pubDone();
+}
+
+// ───────────── fee payments ─────────────
+const PAY = `${PATH}/payments`;
+
+function payDone(error?: string): never {
+  revalidatePath(PATH, "layout");
+  revalidatePath("/portal");
+  redirect(error ? `${PAY}?error=${error}` : `${PAY}?saved=1`);
+}
+
+const istInput = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
+
+/** Open or close the fee form, set the closing time and the two amounts. */
+export async function savePaymentSettings(formData: FormData) {
+  const admin = await requireAdmin("participants.manage");
+  const open = formData.get("is_open") === "on";
+  const standard = Number(formData.get("standard_amount"));
+  const concession = Number(formData.get("concession_amount"));
+  const closesRaw = String(formData.get("closes_at") ?? "").trim();
+  const message = String(formData.get("closed_message") ?? "").trim();
+  if (!Number.isInteger(standard) || !Number.isInteger(concession) || standard < 1 || concession < 1 || standard > 5000 || concession > 5000) payDone("amount");
+  if (concession > standard) payDone("concession");
+  let closes: string | null = null;
+  if (closesRaw) {
+    if (!istInput.test(closesRaw)) payDone("closes");
+    const ms = Date.parse(`${closesRaw}:00+05:30`);
+    if (Number.isNaN(ms)) payDone("closes");
+    closes = new Date(ms).toISOString();
+  }
+  if (message.length > 300) payDone("message");
+  const supabase = await createClient();
+  const patch: Record<string, unknown> = { is_open: open, closes_at: closes, standard_amount: standard, concession_amount: concession, updated_by: admin.email };
+  if (message) patch.closed_message = message;
+  const { error } = await supabase.from("payment_settings").update(patch).eq("key", "fee_payment");
+  if (error) payDone("failed");
+  await supabase.from("audit_log").insert({ actor_email: admin.email, action: "payments.settings", entity: "payment_settings", entity_id: "fee_payment", details: { open, standard, concession } });
+  payDone();
+}
+
+async function loadPayment(id: string) {
+  if (!UUID.test(id)) payDone("failed");
+  const supabase = await createClient();
+  const { data } = await supabase.from("fee_payments").select("id, team_id, status, concession, ieee_participant_id").eq("id", id).maybeSingle();
+  if (!data) payDone("failed");
+  return { supabase, pay: data };
+}
+
+/** Payment received (and the IEEE concession checked, if claimed). Confirms the team. */
+export async function approvePayment(formData: FormData) {
+  const admin = await requireAdmin("participants.manage");
+  const { supabase, pay } = await loadPayment(String(formData.get("id") ?? ""));
+  if (pay.status !== "pending") payDone("state");
+  const { error } = await supabase.from("fee_payments").update({ status: "approved", review_note: null, reviewed_by: admin.email, reviewed_at: new Date().toISOString() }).eq("id", pay.id);
+  if (error) payDone("failed");
+  await supabase.from("participant_teams").update({ fee_status: "paid", fee_due: null }).eq("id", pay.team_id);
+  await supabase.from("participant_teams").update({ status: "confirmed" }).eq("id", pay.team_id).eq("status", "shortlisted");
+  if (pay.concession && pay.ieee_participant_id) await supabase.from("participants").update({ ieee_member: true }).eq("id", pay.ieee_participant_id);
+  await supabase.from("audit_log").insert({ actor_email: admin.email, action: "payments.approve", entity: "fee_payments", entity_id: pay.id });
+  payDone();
+}
+
+/** Not accepted. The reason is shown to the team; "amount now due" is for a failed concession (they pay only the difference). */
+export async function rejectPayment(formData: FormData) {
+  const admin = await requireAdmin("participants.manage");
+  const { supabase, pay } = await loadPayment(String(formData.get("id") ?? ""));
+  if (pay.status !== "pending") payDone("state");
+  const reason = String(formData.get("reason") ?? "").trim().replace(/\s+/g, " ");
+  if (reason.length < 3 || reason.length > 300) payDone("reason");
+  const dueRaw = String(formData.get("due") ?? "").trim();
+  let due: number | null = null;
+  if (dueRaw) { due = Number(dueRaw); if (!Number.isInteger(due) || due < 1 || due > 5000) payDone("due"); }
+  const { error } = await supabase.from("fee_payments").update({ status: "rejected", review_note: reason, reviewed_by: admin.email, reviewed_at: new Date().toISOString() }).eq("id", pay.id);
+  if (error) payDone("failed");
+  await supabase.from("participant_teams").update({ fee_due: due, fee_status: "pending" }).eq("id", pay.team_id);
+  await supabase.from("audit_log").insert({ actor_email: admin.email, action: "payments.reject", entity: "fee_payments", entity_id: pay.id, details: { reason, due } });
+  payDone();
+}
+
+/** Undo a decision: the payment goes back to pending and the team's confirmation is reversed. */
+export async function reopenPayment(formData: FormData) {
+  const admin = await requireAdmin("participants.manage");
+  const { supabase, pay } = await loadPayment(String(formData.get("id") ?? ""));
+  if (pay.status === "pending") payDone("state");
+  const { error } = await supabase.from("fee_payments").update({ status: "pending", review_note: null, reviewed_by: null, reviewed_at: null }).eq("id", pay.id);
+  if (error) payDone("conflict"); // the team already has another payment in progress
+  if (pay.status === "approved") {
+    await supabase.from("participant_teams").update({ fee_status: "pending" }).eq("id", pay.team_id);
+    await supabase.from("participant_teams").update({ status: "shortlisted" }).eq("id", pay.team_id).eq("status", "confirmed");
+    if (pay.ieee_participant_id) await supabase.from("participants").update({ ieee_member: null }).eq("id", pay.ieee_participant_id);
+  } else {
+    await supabase.from("participant_teams").update({ fee_due: null }).eq("id", pay.team_id);
+  }
+  await supabase.from("audit_log").insert({ actor_email: admin.email, action: "payments.reopen", entity: "fee_payments", entity_id: pay.id });
+  payDone();
+}
+
+/** Creates a hidden test team whose leader is the signed-in admin, to try the portal and fee form without touching real data. */
+export async function createTestTeam(formData: FormData) {
+  const admin = await requireAdmin("participants.manage");
+  const second = String(formData.get("second") ?? "").trim().toLowerCase();
+  if (second && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(second) || second === admin.email.toLowerCase())) payDone("email");
+  const supabase = await createClient();
+  const regn = `TEST-${Date.now().toString(36).toUpperCase()}`;
+  const { data: team, error } = await supabase.from("participant_teams")
+    .insert({ regn_id: regn, name: "Test Team", theme: "CX01", status: "shortlisted", is_test: true }).select("id").single();
+  if (error || !team) payDone("failed");
+  const people = [
+    { full_name: "Test Leader", email: admin.email.toLowerCase(), is_leader: true },
+    ...(second ? [{ full_name: "Test Member", email: second, is_leader: false }] : []),
+  ];
+  const { error: pe } = await supabase.from("participants").insert(people.map((p) => ({ ...p, team_id: team.id, phone: "9000000000", college: "Test" })));
+  if (pe) {
+    await supabase.from("participant_teams").delete().eq("id", team.id);
+    payDone(pe.code === "23505" ? "testemail" : "failed");
+  }
+  await supabase.from("audit_log").insert({ actor_email: admin.email, action: "participants.test_team", entity: "participant_teams", entity_id: team.id });
+  payDone();
 }

@@ -85,3 +85,10 @@ export const prizes = {
     { id: "runner", label: "Runners-up", note: "", amount: 8000 },
   ],
 } as const;
+
+/** Round 2 fee payment details, shown on the portal fee form. Fill these in when you have them. */
+export const payment: { qrImage: string | null; upiId: string | null; payeeName: string | null } = {
+  qrImage: null,    // leave null: the QR is generated from the UPI ID. Only set an image path to override it.
+  upiId: "Bmsit@indianbk",      // required, e.g. "college@upi"
+  payeeName: null,  // optional, shown to payers and inside the QR when set
+};

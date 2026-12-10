@@ -5,7 +5,7 @@ import { THEMES } from "@/lib/participants/import";
 
 type Team = {
   id: string; regn_id: string; name: string; theme: "CX01" | "CX02"; status: "shortlisted" | "waitlisted" | "confirmed" | "withdrawn";
-  fee_status: "pending" | "paid" | "waived"; participants: { count: number }[];
+  fee_status: "pending" | "paid" | "waived"; is_test: boolean; participants: { count: number }[];
 };
 
 const STATUSES = ["shortlisted", "waitlisted", "confirmed", "withdrawn"] as const;
@@ -28,7 +28,7 @@ export default async function Teams({ searchParams }: { searchParams: Promise<{ 
   const supabase = await createClient();
   const { data } = await supabase
     .from("participant_teams")
-    .select("id, regn_id, name, theme, status, fee_status, participants(count)")
+    .select("id, regn_id, name, theme, status, fee_status, is_test, participants(count)")
     .order("theme").order("name");
   const all = (data ?? []) as unknown as Team[];
   const size = (t: Team) => t.participants?.[0]?.count ?? 0;
@@ -37,21 +37,22 @@ export default async function Teams({ searchParams }: { searchParams: Promise<{ 
     (!theme || t.theme === theme) && (!status || t.status === status) &&
     (!q || t.name.toLowerCase().includes(q.toLowerCase()) || t.regn_id.toLowerCase().includes(q.toLowerCase())));
 
-  const people = all.reduce((n, t) => n + size(t), 0);
+  const stat = all.filter((t) => !t.is_test); // test teams are not counted
+  const people = stat.reduce((n, t) => n + size(t), 0);
   // teams in play for a theme: shortlisted or confirmed (waitlisted and withdrawn are counted separately, nothing is capped)
-  const count = (th: string) => all.filter((t) => t.theme === th && (t.status === "shortlisted" || t.status === "confirmed")).length;
+  const count = (th: string) => stat.filter((t) => t.theme === th && (t.status === "shortlisted" || t.status === "confirmed")).length;
 
   return (
     <>
       {sp.deleted && <p className="aalert ok" role="status">The team was deleted.</p>}
       {sp.cleared && <p className="aalert ok" role="status">All teams and participants were deleted. You can import the real file now.</p>}
       <div className="astats mb">
-        <div className="astat"><span>Teams</span><b>{all.length}</b></div>
+        <div className="astat"><span>Teams</span><b>{stat.length}</b></div>
         <div className="astat"><span>People</span><b>{people}</b></div>
         <div className="astat"><span>CX01 shortlisted</span><b>{count("CX01")}</b></div>
         <div className="astat"><span>CX02 shortlisted</span><b>{count("CX02")}</b></div>
-        <div className="astat"><span>Waitlisted</span><b>{all.filter((t) => t.status === "waitlisted").length}</b></div>
-        <div className="astat good"><span>Fee paid</span><b>{all.filter((t) => t.fee_status === "paid").length}</b></div>
+        <div className="astat"><span>Waitlisted</span><b>{stat.filter((t) => t.status === "waitlisted").length}</b></div>
+        <div className="astat good"><span>Fee paid</span><b>{stat.filter((t) => t.fee_status === "paid").length}</b></div>
       </div>
 
       <div className="pt-bar">
@@ -85,7 +86,7 @@ export default async function Teams({ searchParams }: { searchParams: Promise<{ 
           {list.map((t) => (
             <li key={t.id}>
               <Link href={`/admincircuitx/participants/${t.id}`} className={`pt-team ${t.status === "withdrawn" ? "off" : ""}`}>
-                <span className="pt-main"><b>{t.name}</b><small>Regn ID {t.regn_id}</small></span>
+                <span className="pt-main"><b>{t.name}{t.is_test && <em className="pt-testtag">TEST</em>}</b><small>Regn ID {t.regn_id}</small></span>
                 <span className="pt-tags">
                   <span className={`pt-tag th-${t.theme}`}>{t.theme}</span>
                   <span className={`apill ${t.status === "confirmed" ? "approved" : t.status === "withdrawn" ? "rejected" : t.status === "waitlisted" ? "wait" : ""}`}>{t.status}</span>

@@ -1,0 +1,156 @@
+import type { Metadata } from "next";
+import { PageBanner } from "@/components/PageBanner";
+import { GoogleSignInButton } from "@/components/auth/GoogleSignInButton";
+import { SessionGuard } from "@/components/auth/SessionGuard";
+import { POLICY } from "@/lib/session-policy";
+import { createClient } from "@/lib/supabase/server";
+import { THEME_NAMES, type Theme } from "@/lib/participants/import";
+import { payment } from "@/config/event";
+import { schedule } from "@/data/schedule";
+import { EmailLinkForm } from "./EmailLinkForm";
+import { PortalSignOut } from "./PortalSignOut";
+import { FeeForm } from "./FeeForm";
+import "./portal.css";
+
+export const metadata: Metadata = { title: "Participant portal", robots: { index: false, follow: false } };
+export const dynamic = "force-dynamic";
+
+type Team = { id: string; regn_id: string; name: string; theme: Theme; status: "shortlisted" | "waitlisted" | "confirmed" | "withdrawn"; fee_status: string; fee_due: number | null; is_test: boolean };
+type Member = { id: string; full_name: string; email: string; phone: string; is_leader: boolean };
+type Pay = {
+  id: string; amount: number; concession: boolean; ieee_member_id: string | null; ieee_participant_id: string | null; txn_id: string;
+  receipt_path: string; status: "pending" | "approved" | "rejected"; review_note: string | null; created_at: string;
+};
+
+const rs = (n: number) => `₹${n.toLocaleString("en-IN")}`;
+const when = (iso: string) => new Date(iso).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true });
+
+function Shell({ children }: { children: React.ReactNode }) {
+  return (
+    <>
+      <PageBanner art="santa" title="Participant portal" intro="For shortlisted teams: check your team details and pay the Round 2 fee." />
+      <section className="sec"><div className="wrap portal">{children}</div></section>
+    </>
+  );
+}
+
+export default async function Portal({ searchParams }: { searchParams: Promise<{ reason?: string; error?: string }> }) {
+  const { reason, error } = await searchParams;
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+
+  if (!user) {
+    return (
+      <Shell>
+        <div className="pr-card">
+          {reason === "timeout" && <p className="pr-note">You were signed out after a period of inactivity. Please sign in again.</p>}
+          {error === "auth" && <p className="pr-fail" role="alert">Sign-in failed. Please try again.</p>}
+          <h2>Sign in to continue</h2>
+          <p>Use the <b>same email address you registered with on Unstop</b>. Any member of your team can sign in and pay the fee for the whole team.</p>
+          <GoogleSignInButton next="/portal" label="Sign in with Google" />
+          <EmailLinkForm />
+        </div>
+      </Shell>
+    );
+  }
+
+  await supabase.rpc("link_my_participant"); // first sign-in: match the verified email to the imported list
+  const { data: me } = await supabase.from("participants").select("id, team_id, full_name").eq("user_id", user.id).maybeSingle();
+
+  if (!me) {
+    return (
+      <Shell>
+        <div className="pr-card">
+          <div className="pr-user"><span>Signed in as <b>{user.email}</b></span><PortalSignOut label="Use a different account" /></div>
+          <h2>We could not find your team</h2>
+          <p>This email is not on the list of shortlisted or waitlisted teams. Please sign in with the email address you used to register on Unstop. If you registered with a different email, contact the organisers.</p>
+        </div>
+      </Shell>
+    );
+  }
+
+  const [{ data: t }, { data: ms }, { data: ps }, { data: set }] = await Promise.all([
+    supabase.from("participant_teams").select("id, regn_id, name, theme, status, fee_status, fee_due, is_test").eq("id", me.team_id).single(),
+    supabase.from("participants").select("id, full_name, email, phone, is_leader").eq("team_id", me.team_id).order("is_leader", { ascending: false }).order("full_name"),
+    supabase.from("fee_payments").select("id, amount, concession, ieee_member_id, ieee_participant_id, txn_id, receipt_path, status, review_note, created_at").eq("team_id", me.team_id).order("created_at", { ascending: false }),
+    supabase.from("payment_settings").select("is_open, closes_at, closed_message, standard_amount, concession_amount").eq("key", "fee_payment").maybeSingle(),
+  ]);
+  const team = t as Team;
+  const members = (ms ?? []) as Member[];
+  const pays = (ps ?? []) as Pay[];
+  const active = pays.find((p) => p.status === "approved" || p.status === "pending");
+  const latest = pays[0];
+
+  const open = !!set?.is_open && (!set.closes_at || Date.parse(set.closes_at) > Date.now());
+  const deadline = schedule.find((s) => s.title === "Round 2 registrations close");
+  const deadlineText = deadline ? `${deadline.day}, ${deadline.time}` : null;
+
+  let receiptUrl: string | null = null;
+  if (active?.receipt_path) {
+    const { data: s } = await supabase.storage.from("payment-receipts").createSignedUrl(active.receipt_path, 3600);
+    receiptUrl = s?.signedUrl ?? null;
+  }
+  const holder = active?.ieee_participant_id ? members.find((m) => m.id === active.ieee_participant_id)?.full_name : null;
+
+  return (
+    <Shell>
+      <SessionGuard idleMs={POLICY.participant.idleMs} loginPath="/portal" area="participant" />
+      <div className="pr-user"><span>Signed in as <b>{user.email}</b></span><PortalSignOut /></div>
+
+      <section className="pr-card">
+        <div className="pr-head">
+          <div>
+            <p className="pr-code">Regn ID {team.regn_id}</p>
+            <h2>{team.name}</h2>
+            <p className="pr-muted">{team.theme} · {THEME_NAMES[team.theme]}</p>
+          </div>
+          <span className={`pr-pill ${team.status}`}>{team.status}</span>
+        </div>
+        <ul className="pr-members">
+          {members.map((m) => (
+            <li key={m.id}><b>{m.full_name}</b>{m.is_leader && <span className="pr-tag">Leader</span>}<small>{m.email} · {m.phone}</small></li>
+          ))}
+        </ul>
+        <p className="pr-muted">If any detail is wrong, contact the organisers.</p>
+      </section>
+
+      <section className="pr-card" id="fee">
+        <h2>Round 2 fee</h2>
+        {team.is_test && <p className="pr-warn">This is a <b>test team</b>. Only admins can see it, it is hidden from the public shortlist, and the fee form works here even while payments are closed. Delete the team when you finish testing.</p>}
+        {team.status === "waitlisted" ? (
+          <p>Your team is on the waitlist. If a place opens up, the organisers will contact you and this page will show the fee form.</p>
+        ) : team.status === "withdrawn" ? (
+          <p>Your team is marked as withdrawn. Contact the organisers if this is a mistake.</p>
+        ) : active?.status === "approved" ? (
+          <>
+            <p className="pr-ok"><b>Payment received.</b> Your team is confirmed for the final round.</p>
+            <dl className="pr-dl"><div><dt>Amount</dt><dd>{rs(active.amount)}</dd></div><div><dt>Transaction ID</dt><dd>{active.txn_id}</dd></div><div><dt>Submitted</dt><dd>{when(active.created_at)}</dd></div></dl>
+          </>
+        ) : active?.status === "pending" ? (
+          <>
+            <p className="pr-note"><b>Submitted and waiting for review.</b> The organisers will check your payment. Come back to this page to see the result.</p>
+            <dl className="pr-dl">
+              <div><dt>Amount</dt><dd>{rs(active.amount)}</dd></div>
+              <div><dt>Transaction ID</dt><dd>{active.txn_id}</dd></div>
+              {active.concession && <div><dt>IEEE membership</dt><dd>{active.ieee_member_id}{holder ? ` · ${holder}` : ""}</dd></div>}
+              <div><dt>Submitted</dt><dd>{when(active.created_at)}</dd></div>
+            </dl>
+            {receiptUrl && <p><a className="link" href={receiptUrl} target="_blank" rel="noopener noreferrer">View the receipt you uploaded</a></p>}
+          </>
+        ) : !(open || team.is_test) ? (
+          <p>{set?.closed_message ?? "The Round 2 fee form is not accepting payments right now."}</p>
+        ) : (
+          <FeeForm
+            team={{ id: team.id, name: team.name, theme: team.theme, regn: team.regn_id }}
+            members={members.map((m) => ({ id: m.id, full_name: m.full_name, is_leader: m.is_leader, email: m.email }))}
+            amounts={{ standard: set?.standard_amount ?? 1000, concession: set?.concession_amount ?? 750 }}
+            due={team.fee_due}
+            payment={{ qrImage: payment.qrImage, upiId: payment.upiId, payeeName: payment.payeeName }}
+            deadline={deadlineText}
+            note={latest?.status === "rejected" ? latest.review_note : null}
+          />
+        )}
+      </section>
+    </Shell>
+  );
+}

@@ -97,3 +97,33 @@ select.ainput { cursor: pointer; }
 .pt-rank-group legend { padding: 0 6px; color: var(--amber); font: 600 .8rem/1 var(--f-mono); letter-spacing: .08em; }
 .pt-rank { display: flex; align-items: center; gap: 12px; }
 .pt-rank .ainput { width: 76px; text-align: center; }
+
+/* payments tab */
+.pt-settings { display: grid; gap: 14px; margin-bottom: 22px; }
+.pt-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; }
+.pt-paygrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 16px; align-items: start; }
+.pt-pay { display: grid; gap: 14px; }
+.pt-pay header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.pt-pay header div { display: grid; min-width: 0; }
+.pt-pay header b { color: #fff; font-size: 1.1rem; overflow-wrap: anywhere; }
+.pt-pay header small { color: var(--muted); font: 500 .78rem/1.4 var(--f-mono); }
+.pt-kv { display: grid; gap: 6px; margin: 0; }
+.pt-kv > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 14px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.pt-kv dt { color: var(--muted); }
+.pt-kv dd { margin: 0; text-align: right; color: #fff; overflow-wrap: anywhere; }
+.pt-kv dd small { display: block; color: var(--amber); font-size: .78rem; margin-top: 2px; }
+.pt-ieee dd b { color: var(--emerald); }
+.pt-thumb { display: block; max-height: 260px; overflow: hidden; border-radius: 10px; border: 1px solid var(--line2); }
+.pt-thumb img { display: block; width: 100%; height: auto; }
+.pt-decide { display: grid; gap: 10px; }
+.pt-decide form { margin: 0; }
+.pt-decide .pt-danger form { display: grid; gap: 10px; }
+.pt-unpaid { margin-top: 28px; }
+.pt-unpaid summary { cursor: pointer; font-weight: 600; color: #fff; }
+.pt-unpaid ul { display: grid; gap: 8px; margin-top: 12px; }
+.pt-unpaid li { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.pt-unpaid small { color: var(--muted); font: 500 .78rem/1.3 var(--f-mono); }
+
+.pt-testtag { margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: rgba(124,193,255,.18); color: #7cc1ff; font: 700 .68rem/1.3 var(--f-mono); letter-spacing: .08em; font-style: normal; vertical-align: middle; }
+.pt-settings .tform { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+.pt-settings .tform .ainput { min-width: 240px; }

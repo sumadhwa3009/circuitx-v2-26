@@ -8,7 +8,7 @@ const WARN_MS = 60_000;         // warn this long before signing out
 const PING_MS = 4 * 60_000;     // tell the server we are still active
 
 /** Signs the person out after `idleMs` without activity, with a 60 second warning. Mount only when signed in. */
-export function SessionGuard({ idleMs, loginPath, area }: { idleMs: number; loginPath: string; area: "admin" | "member" }) {
+export function SessionGuard({ idleMs, loginPath, area }: { idleMs: number; loginPath: string; area: "admin" | "member" | "participant" }) {
   const [left, setLeft] = useState<number | null>(null);
   const lastRef = useRef(0);
   const warnRef = useRef(false);

@@ -35,6 +35,7 @@ export default async function TeamDetail({ params, searchParams }: { params: Pro
         </div>
         {team.ppt_url && <a href={team.ppt_url} target="_blank" rel="noopener noreferrer" className="ab ab-ghost"><ExternalLink size={16} aria-hidden="true" />Open the PPT</a>}
       </div>
+      {team.is_test && <p className="aalert ok" role="status">This is a test team. It is hidden from the public shortlist and not counted. Delete it below when you finish testing.</p>}
       {saved && <p className="aalert ok" role="status">Saved.</p>}
       {error && ERRORS[error] && <p className="aalert" role="alert">{ERRORS[error]}</p>}
 

@@ -11,7 +11,7 @@ export function AnnouncementPopup({ a }: { a: Announcement | null }) {
   const [open, setOpen] = useState(false);
   const dlg = useRef<HTMLDialogElement>(null);
   const pathname = usePathname();
-  const isJoinTeam = pathname === "/join-team";
+  const isJoinTeam = pathname === "/join-team" || !!pathname?.startsWith("/portal");
 
   // show once per session, a moment after load
   useEffect(() => {
