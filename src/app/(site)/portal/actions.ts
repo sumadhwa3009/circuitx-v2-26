@@ -11,8 +11,43 @@ export type FeeInput = {
   declared: boolean;
 };
 export type FeeResult = { ok: true } | { ok: false; error?: string; fieldErrors?: Record<string, string> };
+export type ParticipantDetailsInput = { id: string; phone: string; usn: string; college: string };
+export type ParticipantDetailsResult = { ok: true } | { ok: false; error?: string; fieldErrors?: Record<string, string> };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Lets a team correct only the portal fields that the database policy explicitly permits. */
+export async function updateParticipantDetails(input: ParticipantDetailsInput[]): Promise<ParticipantDetailsResult> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { ok: false, error: "Please sign in first." };
+  if (!Array.isArray(input) || input.length < 1 || input.length > 4) return { ok: false, error: "Could not verify your team members. Refresh the page and try again." };
+
+  const { data: me } = await supabase.from("participants").select("team_id").eq("user_id", user.id).maybeSingle();
+  if (!me) return { ok: false, error: "Your account is not linked to a team." };
+  const { data: payment } = await supabase.from("fee_payments").select("id").eq("team_id", me.team_id).limit(1).maybeSingle();
+  if (payment) return { ok: false, error: "Team details cannot be changed after payment submission. Please contact the organisers." };
+  const { data: members } = await supabase.from("participants").select("id").eq("team_id", me.team_id);
+  const memberIds = new Set((members ?? []).map((member) => member.id));
+  if (memberIds.size !== input.length || input.some((row) => !UUID.test(String(row.id ?? "")) || !memberIds.has(row.id)) || new Set(input.map((row) => row.id)).size !== input.length) return { ok: false, error: "Your team changed. Refresh the page and try again." };
+
+  const errors: Record<string, string> = {};
+  const cleaned = input.map((row) => {
+    const phone = String(row.phone ?? "").replace(/[\s-]/g, "").replace(/^(\+91|91|0)(?=\d{10}$)/, "");
+    const usn = String(row.usn ?? "").trim().replace(/\s+/g, "").toUpperCase();
+    const college = String(row.college ?? "").trim().replace(/\s+/g, " ");
+    if (!/^[6-9]\d{9}$/.test(phone)) errors[`${row.id}.phone`] = "Enter a 10-digit Indian mobile number";
+    if (!/^[A-Z0-9/-]{2,30}$/.test(usn)) errors[`${row.id}.usn`] = "Enter a valid USN or student ID";
+    if (college.length > 150) errors[`${row.id}.college`] = "Keep this under 150 characters";
+    return { id: row.id, phone, usn, college: college || null };
+  });
+  if (Object.keys(errors).length) return { ok: false, fieldErrors: errors };
+
+  const results = await Promise.all(cleaned.map((row) => supabase.from("participants").update({ phone: row.phone, usn: row.usn, college: row.college }).eq("id", row.id).eq("team_id", me.team_id)));
+  if (results.some((result) => result.error)) return { ok: false, error: "Could not save your details. Please try again." };
+  revalidatePath("/portal");
+  return { ok: true };
+}
 
 /**
  * Saves the team's fee payment for review. The amount is NOT taken from the browser:

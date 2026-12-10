@@ -87,8 +87,9 @@ export const prizes = {
 } as const;
 
 /** Round 2 fee payment details, shown on the portal fee form. Fill these in when you have them. */
-export const payment: { qrImage: string | null; upiId: string | null; payeeName: string | null } = {
+export const payment: { qrImage: string | null; upiId: string | null; payeeName: string | null; whatsappGroupUrl: string | null } = {
   qrImage: null,    // leave null: the QR is generated from the UPI ID. Only set an image path to override it.
   upiId: "Bmsit@indianbk",      // required, e.g. "college@upi"
   payeeName: null,  // optional, shown to payers and inside the QR when set
+  whatsappGroupUrl: "https://chat.whatsapp.com/K52TCEgzXXQIdBgcIT0zN4", // paste the official https://chat.whatsapp.com/... invite before publishing
 };

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { MessageCircle } from "lucide-react";
 import { PageBanner } from "@/components/PageBanner";
 import { GoogleSignInButton } from "@/components/auth/GoogleSignInButton";
 import { SessionGuard } from "@/components/auth/SessionGuard";
@@ -10,13 +11,14 @@ import { schedule } from "@/data/schedule";
 import { EmailLinkForm } from "./EmailLinkForm";
 import { PortalSignOut } from "./PortalSignOut";
 import { FeeForm } from "./FeeForm";
+import { ParticipantDetailsForm } from "./ParticipantDetailsForm";
 import "./portal.css";
 
 export const metadata: Metadata = { title: "Participant portal", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
 type Team = { id: string; regn_id: string; name: string; theme: Theme; status: "shortlisted" | "waitlisted" | "confirmed" | "withdrawn"; fee_status: string; fee_due: number | null; is_test: boolean };
-type Member = { id: string; full_name: string; email: string; phone: string; is_leader: boolean };
+type Member = { id: string; full_name: string; email: string; phone: string; college: string | null; usn: string | null; is_leader: boolean };
 type Pay = {
   id: string; amount: number; concession: boolean; ieee_member_id: string | null; ieee_participant_id: string | null; txn_id: string;
   receipt_path: string; status: "pending" | "approved" | "rejected"; review_note: string | null; created_at: string;
@@ -71,7 +73,7 @@ export default async function Portal({ searchParams }: { searchParams: Promise<{
 
   const [{ data: t }, { data: ms }, { data: ps }, { data: set }] = await Promise.all([
     supabase.from("participant_teams").select("id, regn_id, name, theme, status, fee_status, fee_due, is_test").eq("id", me.team_id).single(),
-    supabase.from("participants").select("id, full_name, email, phone, is_leader").eq("team_id", me.team_id).order("is_leader", { ascending: false }).order("full_name"),
+    supabase.from("participants").select("id, full_name, email, phone, college, usn, is_leader").eq("team_id", me.team_id).order("is_leader", { ascending: false }).order("full_name"),
     supabase.from("fee_payments").select("id, amount, concession, ieee_member_id, ieee_participant_id, txn_id, receipt_path, status, review_note, created_at").eq("team_id", me.team_id).order("created_at", { ascending: false }),
     supabase.from("payment_settings").select("is_open, closes_at, closed_message, standard_amount, concession_amount").eq("key", "fee_payment").maybeSingle(),
   ]);
@@ -80,6 +82,7 @@ export default async function Portal({ searchParams }: { searchParams: Promise<{
   const pays = (ps ?? []) as Pay[];
   const active = pays.find((p) => p.status === "approved" || p.status === "pending");
   const latest = pays[0];
+  const canEditDetails = pays.length === 0;
 
   const open = !!set?.is_open && (!set.closes_at || Date.parse(set.closes_at) > Date.now());
   const deadline = schedule.find((s) => s.title === "Round 2 registrations close");
@@ -111,8 +114,10 @@ export default async function Portal({ searchParams }: { searchParams: Promise<{
             <li key={m.id}><b>{m.full_name}</b>{m.is_leader && <span className="pr-tag">Leader</span>}<small>{m.email} · {m.phone}</small></li>
           ))}
         </ul>
-        <p className="pr-muted">If any detail is wrong, contact the organisers.</p>
+        <p className="pr-muted">{canEditDetails ? "Use Edit details below to correct mobile numbers, USNs/student IDs, or institutions before payment submission." : "Your payment has been submitted. Contact the organisers if any team detail needs correction."}</p>
       </section>
+
+      {canEditDetails && <ParticipantDetailsForm members={members} />}
 
       <section className="pr-card" id="fee">
         <h2>Round 2 fee</h2>
@@ -128,7 +133,8 @@ export default async function Portal({ searchParams }: { searchParams: Promise<{
           </>
         ) : active?.status === "pending" ? (
           <>
-            <p className="pr-note"><b>Submitted and waiting for review.</b> The organisers will check your payment. Come back to this page to see the result.</p>
+            <p className="pr-note"><b>Submitted and waiting for review.</b> The organisers will check your payment against Membership status and approve it. Join the official WhatsApp group for further communication and updates.</p>
+            <WhatsAppGroupLink />
             <dl className="pr-dl">
               <div><dt>Amount</dt><dd>{rs(active.amount)}</dd></div>
               <div><dt>Transaction ID</dt><dd>{active.txn_id}</dd></div>
@@ -153,4 +159,10 @@ export default async function Portal({ searchParams }: { searchParams: Promise<{
       </section>
     </Shell>
   );
+}
+
+function WhatsAppGroupLink() {
+  const url = payment.whatsappGroupUrl;
+  if (!url) return null;
+  return <a className="pr-whatsapp" href={url} target="_blank" rel="noopener noreferrer"><MessageCircle size={19} aria-hidden="true" /><span>Join the official WhatsApp group</span></a>;
 }

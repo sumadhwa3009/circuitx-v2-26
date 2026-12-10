@@ -12,7 +12,7 @@ const ERRORS: Record<string, string> = {
   notes: "Keep the notes under 1000 characters.", failed: "Could not save. Please try again.",
 };
 
-type Member = { id: string; full_name: string; email: string; phone: string; college: string | null; is_leader: boolean };
+type Member = { id: string; full_name: string; email: string; phone: string; usn: string | null; college: string | null; is_leader: boolean };
 
 export default async function TeamDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; saved?: string }> }) {
   const { id } = await params;
@@ -22,7 +22,7 @@ export default async function TeamDetail({ params, searchParams }: { params: Pro
   const supabase = await createClient();
   const { data: team } = await supabase.from("participant_teams").select("*").eq("id", id).maybeSingle();
   if (!team) notFound();
-  const { data } = await supabase.from("participants").select("id, full_name, email, phone, college, is_leader").eq("team_id", id).order("is_leader", { ascending: false }).order("full_name");
+  const { data } = await supabase.from("participants").select("id, full_name, email, phone, usn, college, is_leader").eq("team_id", id).order("is_leader", { ascending: false }).order("full_name");
   const members = (data ?? []) as Member[];
 
   return (
@@ -50,6 +50,7 @@ export default async function TeamDetail({ params, searchParams }: { params: Pro
                   <li><Mail size={14} aria-hidden="true" /><a href={`mailto:${m.email}`}>{m.email}</a></li>
                   <li><Phone size={14} aria-hidden="true" /><a href={`tel:${m.phone}`}>{m.phone}</a></li>
                 </ul>
+                {m.usn && <small className="amuted">USN / Student ID: {m.usn}</small>}
                 {m.college && <small className="amuted">{m.college}</small>}
               </li>
             ))}
