@@ -58,9 +58,35 @@ export async function updateTeam(formData: FormData) {
   if (notes.length > 1000) redirect(`${back}?error=notes`);
 
   const supabase = await createClient();
-  const { error } = await supabase.from("participant_teams").update({ status, theme, fee_status: fee, notes: notes || null }).eq("id", id);
+  const { error } = await supabase.from("participant_teams").update({ status, theme, fee_status: fee }).eq("id", id);
   if (error) redirect(`${back}?error=failed`);
+  // notes live in their own admin-only table, so participants can never read them
+  if (notes) {
+    const { error: ne } = await supabase.from("participant_team_notes").upsert({ team_id: id, notes, updated_by: admin.email }, { onConflict: "team_id" });
+    if (ne) redirect(`${back}?error=failed`);
+  } else {
+    await supabase.from("participant_team_notes").delete().eq("team_id", id);
+  }
   await supabase.from("audit_log").insert({ actor_email: admin.email, action: "participants.team_update", entity: "participant_teams", entity_id: id, details: { status, theme, fee } });
+  revalidatePath(PATH, "layout");
+  redirect(`${back}?saved=1`);
+}
+
+/** Changes the email a person signs in with (for people who registered with one email and use another account). */
+export async function updateParticipantEmail(formData: FormData) {
+  const admin = await requireAdmin("participants.manage");
+  const id = String(formData.get("id") ?? "");
+  const team = String(formData.get("team") ?? "");
+  if (!UUID.test(id) || !UUID.test(team)) redirect(PATH);
+  const back = `${PATH}/${team}`;
+  const email = String(formData.get("email") ?? "").trim().toLowerCase();
+  if (email.length > 200 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) redirect(`${back}?error=email`);
+
+  const supabase = await createClient();
+  // user_id is cleared so the person links again, with the new email, the next time they sign in
+  const { error } = await supabase.from("participants").update({ email, user_id: null }).eq("id", id).eq("team_id", team);
+  if (error) redirect(`${back}?error=${error.code === "23505" ? "emailtaken" : "failed"}`);
+  await supabase.from("audit_log").insert({ actor_email: admin.email, action: "participants.email_change", entity: "participants", entity_id: id, details: { email } });
   revalidatePath(PATH, "layout");
   redirect(`${back}?saved=1`);
 }
@@ -195,60 +221,50 @@ export async function savePaymentSettings(formData: FormData) {
   payDone();
 }
 
-async function loadPayment(id: string) {
-  if (!UUID.test(id)) payDone("failed");
-  const supabase = await createClient();
-  const { data } = await supabase.from("fee_payments").select("id, team_id, status, concession, ieee_participant_id").eq("id", id).maybeSingle();
-  if (!data) payDone("failed");
-  return { supabase, pay: data };
+/** Maps a database error from review_payment() to the message codes the Payments page understands. */
+function reviewError(e: { code?: string; message: string }): string {
+  if (e.code === "23505") return "conflict"; // the team already has another payment in progress
+  if (e.message.includes("pay_state") || e.message.includes("pay_missing")) return "state";
+  if (e.message.includes("pay_reason")) return "reason";
+  if (e.message.includes("pay_due")) return "due";
+  return "failed";
 }
 
-/** Payment received (and the IEEE concession checked, if claimed). Confirms the team. */
+/** Payment received (and the IEEE concession checked, if claimed). Confirms the team. One database transaction. */
 export async function approvePayment(formData: FormData) {
-  const admin = await requireAdmin("participants.manage");
-  const { supabase, pay } = await loadPayment(String(formData.get("id") ?? ""));
-  if (pay.status !== "pending") payDone("state");
-  const { error } = await supabase.from("fee_payments").update({ status: "approved", review_note: null, reviewed_by: admin.email, reviewed_at: new Date().toISOString() }).eq("id", pay.id);
-  if (error) payDone("failed");
-  await supabase.from("participant_teams").update({ fee_status: "paid", fee_due: null }).eq("id", pay.team_id);
-  await supabase.from("participant_teams").update({ status: "confirmed" }).eq("id", pay.team_id).eq("status", "shortlisted");
-  if (pay.concession && pay.ieee_participant_id) await supabase.from("participants").update({ ieee_member: true }).eq("id", pay.ieee_participant_id);
-  await supabase.from("audit_log").insert({ actor_email: admin.email, action: "payments.approve", entity: "fee_payments", entity_id: pay.id });
+  await requireAdmin("participants.manage");
+  const id = String(formData.get("id") ?? "");
+  if (!UUID.test(id)) payDone("failed");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("review_payment", { p_id: id, p_action: "approve" });
+  if (error) payDone(reviewError(error));
   payDone();
 }
 
 /** Not accepted. The reason is shown to the team; "amount now due" is for a failed concession (they pay only the difference). */
 export async function rejectPayment(formData: FormData) {
-  const admin = await requireAdmin("participants.manage");
-  const { supabase, pay } = await loadPayment(String(formData.get("id") ?? ""));
-  if (pay.status !== "pending") payDone("state");
+  await requireAdmin("participants.manage");
+  const id = String(formData.get("id") ?? "");
+  if (!UUID.test(id)) payDone("failed");
   const reason = String(formData.get("reason") ?? "").trim().replace(/\s+/g, " ");
   if (reason.length < 3 || reason.length > 300) payDone("reason");
   const dueRaw = String(formData.get("due") ?? "").trim();
   let due: number | null = null;
   if (dueRaw) { due = Number(dueRaw); if (!Number.isInteger(due) || due < 1 || due > 5000) payDone("due"); }
-  const { error } = await supabase.from("fee_payments").update({ status: "rejected", review_note: reason, reviewed_by: admin.email, reviewed_at: new Date().toISOString() }).eq("id", pay.id);
-  if (error) payDone("failed");
-  await supabase.from("participant_teams").update({ fee_due: due, fee_status: "pending" }).eq("id", pay.team_id);
-  await supabase.from("audit_log").insert({ actor_email: admin.email, action: "payments.reject", entity: "fee_payments", entity_id: pay.id, details: { reason, due } });
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("review_payment", { p_id: id, p_action: "reject", p_reason: reason, p_due: due });
+  if (error) payDone(reviewError(error));
   payDone();
 }
 
 /** Undo a decision: the payment goes back to pending and the team's confirmation is reversed. */
 export async function reopenPayment(formData: FormData) {
-  const admin = await requireAdmin("participants.manage");
-  const { supabase, pay } = await loadPayment(String(formData.get("id") ?? ""));
-  if (pay.status === "pending") payDone("state");
-  const { error } = await supabase.from("fee_payments").update({ status: "pending", review_note: null, reviewed_by: null, reviewed_at: null }).eq("id", pay.id);
-  if (error) payDone("conflict"); // the team already has another payment in progress
-  if (pay.status === "approved") {
-    await supabase.from("participant_teams").update({ fee_status: "pending" }).eq("id", pay.team_id);
-    await supabase.from("participant_teams").update({ status: "shortlisted" }).eq("id", pay.team_id).eq("status", "confirmed");
-    if (pay.ieee_participant_id) await supabase.from("participants").update({ ieee_member: null }).eq("id", pay.ieee_participant_id);
-  } else {
-    await supabase.from("participant_teams").update({ fee_due: null }).eq("id", pay.team_id);
-  }
-  await supabase.from("audit_log").insert({ actor_email: admin.email, action: "payments.reopen", entity: "fee_payments", entity_id: pay.id });
+  await requireAdmin("participants.manage");
+  const id = String(formData.get("id") ?? "");
+  if (!UUID.test(id)) payDone("failed");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("review_payment", { p_id: id, p_action: "reopen" });
+  if (error) payDone(reviewError(error));
   payDone();
 }
 
@@ -266,6 +282,7 @@ export async function createTestTeam(formData: FormData) {
     { full_name: "Test Leader", email: admin.email.toLowerCase(), is_leader: true },
     ...(second ? [{ full_name: "Test Member", email: second, is_leader: false }] : []),
   ];
+  // USNs are left empty on purpose, so the "add every member's USN before paying" rule can be tested too
   const { error: pe } = await supabase.from("participants").insert(people.map((p) => ({ ...p, team_id: team.id, phone: "9000000000", college: "Test" })));
   if (pe) {
     await supabase.from("participant_teams").delete().eq("id", team.id);

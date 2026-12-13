@@ -29,7 +29,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className={`${display.variable} ${body.variable} ${mono.variable}`}>
       <head>
-        <meta name="google-site-verification" content="_FwoFgqeat2pGOHwSa-s2vKUk00KSFwawqtAQ3n9M64" />
+        <meta name="google-site-verification" content="..." />
       </head>
       <body>
         {children}

@@ -4,15 +4,16 @@ import { ExternalLink, Mail, Phone } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { THEMES, THEME_NAMES } from "@/lib/participants/import";
 import { ActionForm, SubmitButton } from "@/components/ui/ActionForm";
-import { deleteTeam, updateTeam } from "../actions";
+import { deleteTeam, updateParticipantEmail, updateTeam } from "../actions";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ERRORS: Record<string, string> = {
   status: "Choose a valid status.", theme: "Choose a valid theme.", fee: "Choose a valid fee status.",
-  notes: "Keep the notes under 1000 characters.", failed: "Could not save. Please try again.",
+  notes: "Keep the notes under 1000 characters.", email: "Enter a valid email address.",
+  emailtaken: "That email already belongs to another participant.", failed: "Could not save. Please try again.",
 };
 
-type Member = { id: string; full_name: string; email: string; phone: string; usn: string | null; college: string | null; is_leader: boolean };
+type Member = { id: string; full_name: string; email: string; phone: string; college: string | null; usn: string | null; is_leader: boolean };
 
 export default async function TeamDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; saved?: string }> }) {
   const { id } = await params;
@@ -22,7 +23,8 @@ export default async function TeamDetail({ params, searchParams }: { params: Pro
   const supabase = await createClient();
   const { data: team } = await supabase.from("participant_teams").select("*").eq("id", id).maybeSingle();
   if (!team) notFound();
-  const { data } = await supabase.from("participants").select("id, full_name, email, phone, usn, college, is_leader").eq("team_id", id).order("is_leader", { ascending: false }).order("full_name");
+  const { data } = await supabase.from("participants").select("id, full_name, email, phone, college, usn, is_leader").eq("team_id", id).order("is_leader", { ascending: false }).order("full_name");
+  const { data: noteRow } = await supabase.from("participant_team_notes").select("notes").eq("team_id", id).maybeSingle();
   const members = (data ?? []) as Member[];
 
   return (
@@ -52,6 +54,16 @@ export default async function TeamDetail({ params, searchParams }: { params: Pro
                 </ul>
                 {m.usn && <small className="amuted">USN / Student ID: {m.usn}</small>}
                 {m.college && <small className="amuted">{m.college}</small>}
+                <details className="pt-danger">
+                  <summary>Change sign-in email</summary>
+                  <ActionForm action={updateParticipantEmail}>
+                    <input type="hidden" name="id" value={m.id} /><input type="hidden" name="team" value={team.id} />
+                    <span className="amuted">Use this when the person registered with one email but signs in with another. They link again the next time they sign in.</span>
+                    <label className="sr" htmlFor={`em-${m.id}`}>New email for {m.full_name}</label>
+                    <input id={`em-${m.id}`} className="ainput" type="email" name="email" defaultValue={m.email} required maxLength={200} />
+                    <SubmitButton className="ab ab-ghost ab-sm" type="submit">Save email</SubmitButton>
+                  </ActionForm>
+                </details>
               </li>
             ))}
           </ul>
@@ -77,11 +89,11 @@ export default async function TeamDetail({ params, searchParams }: { params: Pro
               </select>
             </label>
             <label className="pt-field">Notes <small>Only admins see this</small>
-              <textarea className="ainput" name="notes" rows={4} maxLength={1000} defaultValue={team.notes ?? ""} />
+              <textarea className="ainput" name="notes" rows={4} maxLength={1000} defaultValue={noteRow?.notes ?? ""} />
             </label>
             <div><SubmitButton className="ab ab-pri" type="submit">Save changes</SubmitButton></div>
           </ActionForm>
-          <p className="amuted">Re-importing a corrected CSV updates names, themes, contacts and the PPT link. It never changes status, fee or notes. To move a team up from the waitlist, change its status to Shortlisted.</p>
+          <p className="amuted">Re-importing a corrected CSV updates names, themes, contacts and the PPT link, but not mobile numbers or institution that participants corrected themselves. It never changes status, fee or notes. To move a team up from the waitlist, change its status to Shortlisted.</p>
           <details className="pt-danger">
             <summary>Delete this team</summary>
             <ActionForm action={deleteTeam}>

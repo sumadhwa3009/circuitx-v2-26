@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { MessageCircle } from "lucide-react";
 import { PageBanner } from "@/components/PageBanner";
 import { GoogleSignInButton } from "@/components/auth/GoogleSignInButton";
@@ -51,6 +52,7 @@ export default async function Portal({ searchParams }: { searchParams: Promise<{
           <p>Use the <b>same email address you registered with on Unstop</b>. Any member of your team can sign in and pay the fee for the whole team.</p>
           <GoogleSignInButton next="/portal" label="Sign in with Google" />
           <EmailLinkForm />
+          <p className="pr-muted">By signing in you agree to the <Link className="link" href="/terms">Terms &amp; Conditions</Link> and the <Link className="link" href="/privacy">Privacy Policy</Link>.</p>
         </div>
       </Shell>
     );
@@ -74,15 +76,27 @@ export default async function Portal({ searchParams }: { searchParams: Promise<{
   const [{ data: t }, { data: ms }, { data: ps }, { data: set }] = await Promise.all([
     supabase.from("participant_teams").select("id, regn_id, name, theme, status, fee_status, fee_due, is_test").eq("id", me.team_id).single(),
     supabase.from("participants").select("id, full_name, email, phone, college, usn, is_leader").eq("team_id", me.team_id).order("is_leader", { ascending: false }).order("full_name"),
-    supabase.from("fee_payments").select("id, amount, concession, ieee_member_id, ieee_participant_id, txn_id, receipt_path, status, review_note, created_at").eq("team_id", me.team_id).order("created_at", { ascending: false }),
+    supabase.rpc("my_payments"), // admin-only columns are never sent to participants
     supabase.from("payment_settings").select("is_open, closes_at, closed_message, standard_amount, concession_amount").eq("key", "fee_payment").maybeSingle(),
   ]);
-  const team = t as Team;
+  const team = t as Team | null;
+  if (!team) {
+    return (
+      <Shell>
+        <div className="pr-card">
+          <div className="pr-user"><span>Signed in as <b>{user.email}</b></span><PortalSignOut /></div>
+          <h2>Something went wrong</h2>
+          <p>We could not load your team right now. Please refresh the page, or contact the organisers if it keeps happening.</p>
+        </div>
+      </Shell>
+    );
+  }
   const members = (ms ?? []) as Member[];
   const pays = (ps ?? []) as Pay[];
   const active = pays.find((p) => p.status === "approved" || p.status === "pending");
   const latest = pays[0];
-  const canEditDetails = pays.length === 0;
+  const canEditDetails = !pays.some((p) => p.status === "approved");
+  const confirmedByAdmin = !active && (team.status === "confirmed" || team.fee_status === "paid" || team.fee_status === "waived");
 
   const open = !!set?.is_open && (!set.closes_at || Date.parse(set.closes_at) > Date.now());
   const deadline = schedule.find((s) => s.title === "Round 2 registrations close");
@@ -114,10 +128,10 @@ export default async function Portal({ searchParams }: { searchParams: Promise<{
             <li key={m.id}><b>{m.full_name}</b>{m.is_leader && <span className="pr-tag">Leader</span>}<small>{m.email} · {m.phone}</small></li>
           ))}
         </ul>
-        <p className="pr-muted">{canEditDetails ? "Use Edit details below to correct mobile numbers, USNs/student IDs, or institutions before payment submission." : "Your payment has been submitted. Contact the organisers if any team detail needs correction."}</p>
+        <p className="pr-muted">{canEditDetails ? "Use Team details below to correct mobile numbers or institution and to add every member's USN / Student ID." : "Your payment has been approved, so team details are locked. Contact the organisers if any detail needs correction."}</p>
       </section>
 
-      {canEditDetails && <ParticipantDetailsForm members={members} />}
+      {canEditDetails && team.status !== "withdrawn" && <ParticipantDetailsForm members={members} />}
 
       <section className="pr-card" id="fee">
         <h2>Round 2 fee</h2>
@@ -129,6 +143,7 @@ export default async function Portal({ searchParams }: { searchParams: Promise<{
         ) : active?.status === "approved" ? (
           <>
             <p className="pr-ok"><b>Payment received.</b> Your team is confirmed for the final round.</p>
+            <WhatsAppGroupLink />
             <dl className="pr-dl"><div><dt>Amount</dt><dd>{rs(active.amount)}</dd></div><div><dt>Transaction ID</dt><dd>{active.txn_id}</dd></div><div><dt>Submitted</dt><dd>{when(active.created_at)}</dd></div></dl>
           </>
         ) : active?.status === "pending" ? (
@@ -143,12 +158,18 @@ export default async function Portal({ searchParams }: { searchParams: Promise<{
             </dl>
             {receiptUrl && <p><a className="link" href={receiptUrl} target="_blank" rel="noopener noreferrer">View the receipt you uploaded</a></p>}
           </>
+        ) : confirmedByAdmin ? (
+          <>
+            <p className="pr-ok"><b>Your team is confirmed</b> for the final round. No payment is needed.</p>
+            <WhatsAppGroupLink />
+          </>
         ) : !(open || team.is_test) ? (
           <p>{set?.closed_message ?? "The Round 2 fee form is not accepting payments right now."}</p>
         ) : (
           <FeeForm
             team={{ id: team.id, name: team.name, theme: team.theme, regn: team.regn_id }}
-            members={members.map((m) => ({ id: m.id, full_name: m.full_name, is_leader: m.is_leader, email: m.email }))}
+            members={members.map((m) => ({ id: m.id, full_name: m.full_name, is_leader: m.is_leader, email: m.email, usn: m.usn }))}
+            detailsComplete={members.every((m) => !!m.usn)}
             amounts={{ standard: set?.standard_amount ?? 1000, concession: set?.concession_amount ?? 750 }}
             due={team.fee_due}
             payment={{ qrImage: payment.qrImage, upiId: payment.upiId, payeeName: payment.payeeName }}

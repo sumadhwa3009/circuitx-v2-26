@@ -13,7 +13,7 @@ export default function Privacy() {
     <LegalPage
       title="Privacy Policy"
       intro="What we collect, why we collect it and how we look after it."
-      updated="21 November 2026"
+      updated="11 December 2026"
     >
       <h2>1. Who we are</h2>
       <p>
@@ -30,7 +30,7 @@ export default function Privacy() {
         <li>The team you belong to and your designation</li>
         <li>Optional details: LinkedIn, Instagram or GitHub links, branch, year of study and T-shirt size</li>
       </ul>
-      <p><b>Participants.</b> Registration and idea submission for the hackathon take place on Unstop, and Unstop&apos;s own privacy policy applies to what you give them. If your team is shortlisted, the organisers import a list from Unstop containing your name, email address, mobile number, college, team name, role in the team and the link to your idea presentation. We use it only to run CircuitX&apos;26: contacting you, confirming your place, check-in and logistics. It is visible only to authorised organisers and is never shown publicly. Apart from the team name, team leader's name, theme and shortlist status of shortlisted teams, which are published on the Shortlist page, this information is visible only to authorised organisers and is never shown publicly. When a shortlisted team pays the Round 2 fee through the participant portal, we also store the payment transaction ID, the receipt image you upload and, if you claim the IEEE concession, the IEEE membership number and whose it is. These are visible only to authorised organisers.</p>
+      <p><b>Participants.</b> Registration and idea submission for the hackathon take place on Unstop, and Unstop&apos;s own privacy policy applies to what you give them. If your team is shortlisted, the organisers import a list from Unstop containing your name, email address, mobile number, college, team name, role in the team and the link to your idea presentation. In the participant portal you can correct mobile numbers and institution and add each member&apos;s USN or student ID. We use this only to run CircuitX&apos;26: contacting you, confirming your place, check-in and logistics. When your team pays the Round 2 fee through the portal, we also store the payment transaction ID, the receipt image you upload and, if you claim the IEEE concession, the IEEE membership number and whose it is. Receipts are kept in a private store. All of this is visible only to authorised organisers. The only things published are the team name, team leader&apos;s name, theme and shortlist status of shortlisted and waitlisted teams, on the Shortlist page.</p>
       <p><b>Administrators.</b> Authorised organisers who manage the website sign in with Google. We store their email address and the permissions they have been given.</p>
 
       <h2>3. Google user data</h2>

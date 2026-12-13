@@ -7,11 +7,12 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Spinner } from "@/components/ui/Spinner";
 import { THEME_NAMES, type Theme } from "@/lib/participants/import";
-import { submitPayment } from "./actions";
+import { precheckPayment, submitPayment } from "./actions";
 
 export type FeeFormProps = {
   team: { id: string; name: string; theme: Theme; regn: string };
-  members: { id: string; full_name: string; is_leader: boolean; email: string }[];
+  members: { id: string; full_name: string; is_leader: boolean; email: string; usn: string | null }[];
+  detailsComplete: boolean;
   amounts: { standard: number; concession: number };
   due: number | null;                       // balance owed after a rejected concession; skips the concession question
   payment: { qrImage: string | null; upiId: string | null; payeeName: string | null };
@@ -35,7 +36,7 @@ async function toJpeg(file: File, max = 1600): Promise<Blob> {
   return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("encode"))), "image/jpeg", 0.82));
 }
 
-export function FeeForm({ team, members, amounts, due, payment, deadline, note }: FeeFormProps) {
+export function FeeForm({ team, members, detailsComplete, amounts, due, payment, deadline, note }: FeeFormProps) {
   const router = useRouter();
   const ready = !!payment.upiId; // the QR is generated from the UPI ID unless an image is provided
   const steps = due ? ["Team", "Payment", "Review"] : ["Team", "Category", "Payment", "Review"];
@@ -59,6 +60,7 @@ export function FeeForm({ team, members, amounts, due, payment, deadline, note }
 
   function check(which: string): Record<string, string> {
     const e: Record<string, string> = {};
+    if (which === "Team" && !detailsComplete) e.team = "Add the USN / Student ID of every member in the Team details section above and save, then continue.";
     if (which === "Category") {
       if (!claim) e.claim = "Choose Yes or No";
       if (claim === "yes") {
@@ -109,6 +111,8 @@ export function FeeForm({ team, members, amounts, due, payment, deadline, note }
     try {
       const path = `${team.id}/${Date.now()}-receipt.jpg`;
       const { error: up } = await createClient().storage.from("payment-receipts").upload(path, receipt, { contentType: "image/jpeg" });
+      const pre = await precheckPayment({ txnId: txn.trim() });
+      if (!pre.ok) { setErrs(pre.fieldErrors ?? {}); if (pre.error) setFail(pre.error); if (pre.fieldErrors?.txnId) setStep(steps.indexOf("Payment")); return; }
       if (up) throw new Error("Receipt upload failed. Please try again.");
       const res = await submitPayment({
         concession, ieeeMemberId: concession ? ieeeId : undefined, ieeeParticipantId: concession ? who : undefined,
@@ -146,8 +150,9 @@ export function FeeForm({ team, members, amounts, due, payment, deadline, note }
             <div><dt>Theme</dt><dd>{team.theme} · {THEME_NAMES[team.theme]}</dd></div>
           </dl>
           <ul className="pr-members">
-            {members.map((m) => <li key={m.id}><b>{m.full_name}</b>{m.is_leader && <span className="pr-tag">Leader</span>}<small>{m.email}</small></li>)}
+            {members.map((m) => <li key={m.id}><b>{m.full_name}</b>{m.is_leader && <span className="pr-tag">Leader</span>}<small>{m.email}{m.usn ? ` · ${m.usn}` : " · USN missing"}</small></li>)}
           </ul>
+          <E k="team" />
           {deadline && <p className="pr-muted">Pay by <b>{deadline}</b> to confirm your place.</p>}
         </section>
       )}
@@ -237,7 +242,7 @@ export function FeeForm({ team, members, amounts, due, payment, deadline, note }
           {preview && /* eslint-disable-next-line @next/next/no-img-element */ <img className="pr-receipt" src={preview} alt="Your receipt" />}
           <label className="pr-declare">
             <input type="checkbox" checked={declared} onChange={(e) => setDeclared(e.target.checked)} />
-            <span>I confirm that the details above are correct and the receipt is genuine.{concession && " I confirm that the member named holds an IEEE PES or IEEE CAS society membership."} I understand that a false claim can lead to the payment being rejected or the team being disqualified, and I agree to the <Link className="link" href="/terms" target="_blank">Terms &amp; Conditions</Link>.</span>
+            <span>I confirm that the details above are correct and the receipt is genuine.{concession && " I confirm that the member named holds an IEEE PES or IEEE CAS society membership."} I understand that a false claim can lead to the payment being rejected or the team being disqualified, and I agree to the <Link className="link" href="/terms" target="_blank">Terms &amp; Conditions</Link> and the <Link className="link" href="/privacy" target="_blank">Privacy Policy</Link>.</span>
           </label>
           <E k="declared" />
         </section>
