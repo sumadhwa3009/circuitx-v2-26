@@ -22,7 +22,7 @@ type Team = { id: string; regn_id: string; name: string; theme: Theme; status: "
 type Member = { id: string; full_name: string; email: string; phone: string; college: string | null; usn: string | null; is_leader: boolean };
 type Pay = {
   id: string; amount: number; concession: boolean; ieee_member_id: string | null; ieee_participant_id: string | null; txn_id: string;
-  receipt_path: string; status: "pending" | "approved" | "rejected"; review_note: string | null; created_at: string;
+  receipt_path: string; status: "pending" | "approved" | "rejected" | "partial"; review_note: string | null; created_at: string;
 };
 
 const rs = (n: number) => `₹${n.toLocaleString("en-IN")}`;
@@ -95,6 +95,8 @@ export default async function Portal({ searchParams }: { searchParams: Promise<{
   const pays = (ps ?? []) as Pay[];
   const active = pays.find((p) => p.status === "approved" || p.status === "pending");
   const latest = pays[0];
+  const paid = pays.filter((p) => p.status === "approved" || p.status === "partial");
+  const total = paid.reduce((n, p) => n + p.amount, 0);
   const canEditDetails = !pays.some((p) => p.status === "approved");
   const confirmedByAdmin = !active && (team.status === "confirmed" || team.fee_status === "paid" || team.fee_status === "waived");
 
@@ -144,7 +146,7 @@ export default async function Portal({ searchParams }: { searchParams: Promise<{
           <>
             <p className="pr-ok"><b>Payment received.</b> Your team is confirmed for the final round.</p>
             <WhatsAppGroupLink />
-            <dl className="pr-dl"><div><dt>Amount</dt><dd>{rs(active.amount)}</dd></div><div><dt>Transaction ID</dt><dd>{active.txn_id}</dd></div><div><dt>Submitted</dt><dd>{when(active.created_at)}</dd></div></dl>
+            <dl className="pr-dl"><div><dt>Amount</dt><dd>{rs(total)}</dd></div><div><dt>Transaction ID</dt><dd>{paid.map((p) => p.txn_id).join(", ")}</dd></div><div><dt>Submitted</dt><dd>{when(active.created_at)}</dd></div></dl>
           </>
         ) : active?.status === "pending" ? (
           <>
@@ -174,7 +176,7 @@ export default async function Portal({ searchParams }: { searchParams: Promise<{
             due={team.fee_due}
             payment={{ qrImage: payment.qrImage, upiId: payment.upiId, payeeName: payment.payeeName }}
             deadline={deadlineText}
-            note={latest?.status === "rejected" ? latest.review_note : null}
+            note={latest?.status === "rejected" || latest?.status === "partial" ? latest.review_note : null}
           />
         )}
       </section>

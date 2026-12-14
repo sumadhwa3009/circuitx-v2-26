@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { ActionForm, SubmitButton } from "@/components/ui/ActionForm";
+import { STATE_LABEL, received, teamState, type PayStatus } from "@/lib/participants/payments";
 import { approvePayment, createTestTeam, rejectPayment, reopenPayment, savePaymentSettings } from "../actions";
+import { ExportPayments } from "./ExportPayments";
 
 const ERRORS: Record<string, string> = {
   amount: "Amounts must be whole rupees between 1 and 5000.", concession: "The concession amount cannot be higher than the standard amount.",
@@ -12,15 +14,16 @@ const ERRORS: Record<string, string> = {
   testemail: "That email already belongs to a team. Use another email, or delete that team first.",
   failed: "Something went wrong. Please try again.",
 };
-const FILTERS = ["pending", "approved", "rejected", "all"] as const;
+const FILTERS = ["pending", "approved", "partial", "rejected", "all"] as const;
 const rs = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 const when = (iso: string) => new Date(iso).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true });
 const toIst = (iso: string) => new Date(Date.parse(iso) + 330 * 60_000).toISOString().slice(0, 16);
+const pill = (s: PayStatus) => `apill ${s === "approved" ? "approved" : s === "rejected" ? "rejected" : ""}`;
 
 type Pay = {
   id: string; team_id: string; amount: number; concession: boolean; ieee_member_id: string | null; txn_id: string; receipt_path: string;
-  status: "pending" | "approved" | "rejected"; review_note: string | null; submitted_by_email: string; created_at: string; reviewed_by: string | null;
-  participant_teams: { name: string; theme: string; regn_id: string } | null; participants: { full_name: string } | null;
+  status: PayStatus; review_note: string | null; submitted_by_email: string; created_at: string;
+  participant_teams: { name: string; theme: string; regn_id: string; fee_due: number | null } | null; participants: { full_name: string } | null;
 };
 type Unpaid = { id: string; name: string; theme: string; fee_due: number | null; participants: { full_name: string; phone: string; email: string; is_leader: boolean }[] };
 
@@ -31,20 +34,27 @@ export default async function Payments({ searchParams }: { searchParams: Promise
 
   const [{ data: set }, { data: rows }, { data: teams }] = await Promise.all([
     supabase.from("payment_settings").select("*").eq("key", "fee_payment").maybeSingle(),
-    supabase.from("fee_payments").select("*, participant_teams(name, theme, regn_id), participants(full_name)").order("created_at", { ascending: false }),
+    supabase.from("fee_payments").select("*, participant_teams(name, theme, regn_id, fee_due), participants(full_name)").order("created_at"),
     supabase.from("participant_teams").select("id, name, theme, fee_due, participants(full_name, phone, email, is_leader)").eq("status", "shortlisted").eq("is_test", false).order("name"),
   ]);
-  const all = (rows ?? []) as unknown as Pay[];
-  const counts = { pending: 0, approved: 0, rejected: 0, all: all.length };
-  all.forEach((p) => { counts[p.status] += 1; });
-  const list = filter === "all" ? all : all.filter((p) => p.status === filter);
 
-  const busy = new Set(all.filter((p) => p.status !== "rejected").map((p) => p.team_id));
+  // one entry per team, newest activity first
+  const byTeam = new Map<string, Pay[]>();
+  ((rows ?? []) as unknown as Pay[]).forEach((p) => byTeam.set(p.team_id, [...(byTeam.get(p.team_id) ?? []), p]));
+  const groups = [...byTeam.values()]
+    .map((pays) => ({ pays, state: teamState(pays) }))
+    .sort((a, b) => b.pays[b.pays.length - 1].created_at.localeCompare(a.pays[a.pays.length - 1].created_at));
+  const counts: Record<string, number> = { pending: 0, approved: 0, partial: 0, rejected: 0, all: groups.length };
+  groups.forEach((g) => { counts[g.state] += 1; });
+  const list = filter === "all" ? groups : groups.filter((g) => g.state === filter);
+
+  const busy = new Set(groups.filter((g) => g.state === "pending" || g.state === "approved").map((g) => g.pays[0].team_id));
   const unpaid = ((teams ?? []) as unknown as Unpaid[]).filter((t) => !busy.has(t.id));
 
   const urls: Record<string, string> = {};
-  if (list.length) {
-    const { data: signed } = await supabase.storage.from("payment-receipts").createSignedUrls(list.map((p) => p.receipt_path), 3600);
+  const paths = list.flatMap((g) => g.pays.map((p) => p.receipt_path));
+  if (paths.length) {
+    const { data: signed } = await supabase.storage.from("payment-receipts").createSignedUrls(paths, 3600);
     signed?.forEach((s) => { if (s.path && s.signedUrl) urls[s.path] = s.signedUrl; });
   }
 
@@ -61,7 +71,7 @@ export default async function Payments({ searchParams }: { searchParams: Promise
             <div>
               <span className={`apill ${set.is_open ? "approved" : "rejected"}`}>{set.is_open ? "Accepting payments" : "Closed"}</span>
               <h2>Fee form</h2>
-              <p className="amuted">Teams can submit payments only while this is open. Turn it on when you announce the shortlist.</p>
+              <p className="amuted">Teams can submit payments only while this is open.</p>
             </div>
           </div>
           <ActionForm action={savePaymentSettings} className="pt-form">
@@ -82,72 +92,87 @@ export default async function Payments({ searchParams }: { searchParams: Promise
 
       <section className="acard pt-settings">
         <h2>Test the fee form</h2>
-        <p className="amuted">Creates a hidden test team with you (<i>the Google account you are signed in with</i>) as its leader. Open <b>/portal</b>, sign in with the same account and go through the whole form, even while payments are closed. The test team never appears on the public shortlist or in the counts. Approve or reject its payment here, then delete the team from its page.</p>
+        <p className="amuted">Creates a hidden test team with you as its leader. Open <b>/portal</b> with the same Google account to try the form, then delete the team from its page.</p>
         <ActionForm action={createTestTeam} className="tform">
-          <label className="pt-field">Second test email <small>Optional, to try a different member</small><input className="ainput" type="email" name="second" placeholder="another@gmail.com" /></label>
+          <label className="pt-field">Second test email <small>Optional</small><input className="ainput" type="email" name="second" placeholder="another@gmail.com" /></label>
           <SubmitButton className="ab ab-ghost" type="submit">Create a test team</SubmitButton>
         </ActionForm>
       </section>
 
       <div className="astats mb">
         <div className={`astat ${counts.pending ? "warn" : ""}`}><span>To review</span><b>{counts.pending}</b></div>
-        <div className="astat good"><span>Approved</span><b>{counts.approved}</b></div>
-        <div className="astat"><span>Rejected</span><b>{counts.rejected}</b></div>
+        <div className="astat good"><span>Paid teams</span><b>{counts.approved}</b></div>
+        <div className="astat"><span>Balance due</span><b>{counts.partial}</b></div>
+        <div className="astat good"><span>Amount received</span><b>{rs(groups.filter((g) => !g.pays[0].participant_teams?.regn_id.startsWith("TEST-")).reduce((n, g) => n + received(g.pays), 0))}</b></div>
         <div className="astat"><span>Teams not yet paid</span><b>{unpaid.length}</b></div>
       </div>
 
+      <ExportPayments />
+
       <div className="pt-chips" aria-label="Filter payments">
-        {FILTERS.map((f) => <Link key={f} href={`/admincircuitx/participants/payments?status=${f}`} className={filter === f ? "on" : ""}>{f} ({counts[f]})</Link>)}
+        {FILTERS.map((f) => <Link key={f} href={`/admincircuitx/participants/payments?status=${f}`} className={filter === f ? "on" : ""}>{f === "all" ? "All" : STATE_LABEL[f]} ({counts[f]})</Link>)}
       </div>
 
       {list.length === 0 ? (
-        <div className="acard pt-empty"><p>No {filter === "all" ? "" : filter} payments.</p></div>
+        <div className="acard pt-empty"><p>Nothing here.</p></div>
       ) : (
         <div className="pt-paygrid">
-          {list.map((p) => (
-            <article key={p.id} className="acard pt-pay">
-              <header>
-                <div><b>{p.participant_teams?.name ?? "Team"}</b><small>{p.participant_teams?.theme} · Regn ID {p.participant_teams?.regn_id}</small></div>
-                <span className={`apill ${p.status === "approved" ? "approved" : p.status === "rejected" ? "rejected" : ""}`}>{p.status}</span>
-              </header>
-              <dl className="pt-kv">
-                <div><dt>Amount</dt><dd><b>{rs(p.amount)}</b>{p.concession && <span className="pt-tag th-CX02"> IEEE concession</span>}</dd></div>
-                <div><dt>Transaction ID</dt><dd>{p.txn_id}</dd></div>
-                <div><dt>Submitted</dt><dd>{when(p.created_at)} by {p.submitted_by_email}</dd></div>
-                {p.concession && <div className="pt-ieee"><dt>IEEE membership</dt><dd><b>{p.ieee_member_id}</b> · {p.participants?.full_name ?? "member removed"}<small>Check this number in the IEEE Membership Validator: the member must hold PES or CAS membership.</small></dd></div>}
-                {p.review_note && <div><dt>Note to team</dt><dd>{p.review_note}</dd></div>}
-              </dl>
-              {urls[p.receipt_path] ? (
-                <a href={urls[p.receipt_path]} target="_blank" rel="noopener noreferrer" className="pt-thumb" aria-label="Open the receipt in a new tab">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={urls[p.receipt_path]} alt="Payment receipt" loading="lazy" />
-                </a>
-              ) : <p className="amuted">Receipt image not found.</p>}
+          {list.map(({ pays, state }) => {
+            const t = pays[0].participant_teams;
+            return (
+              <article key={pays[0].team_id} className="acard pt-pay">
+                <header>
+                  <div><b>{t?.name ?? "Team"}</b><small>{t?.theme} · Regn ID {t?.regn_id}</small></div>
+                  <span className={pill(state)}>{STATE_LABEL[state]}</span>
+                </header>
+                <dl className="pt-kv">
+                  <div><dt>Total received</dt><dd><b>{rs(received(pays))}</b>{pays.length > 1 && <small>{pays.filter((p) => p.status === "approved" || p.status === "partial").map((p) => rs(p.amount)).join(" + ")}</small>}</dd></div>
+                  {t?.fee_due && state !== "approved" && <div><dt>Balance due</dt><dd>{rs(t.fee_due)}</dd></div>}
+                </dl>
 
-              {p.status === "pending" ? (
-                <div className="pt-decide">
-                  <ActionForm action={approvePayment}><input type="hidden" name="id" value={p.id} /><SubmitButton className="ab ab-ok" type="submit">Approve and confirm the team</SubmitButton></ActionForm>
-                  <details className="pt-danger">
-                    <summary>Reject</summary>
-                    <ActionForm action={rejectPayment}>
-                      <input type="hidden" name="id" value={p.id} />
-                      <label className="pt-field">Reason shown to the team<input className="ainput" name="reason" required minLength={3} maxLength={300} placeholder="e.g. Amount does not match the receipt" /></label>
-                      <label className="pt-field">Amount now due (₹) <small>Only if the concession is not valid: they pay just the difference</small><input className="ainput" type="number" name="due" min={1} max={5000} placeholder="250" /></label>
-                      <SubmitButton className="ab ab-danger ab-sm" type="submit">Reject payment</SubmitButton>
-                    </ActionForm>
-                  </details>
-                </div>
-              ) : (
-                <ActionForm action={reopenPayment}><input type="hidden" name="id" value={p.id} /><SubmitButton className="ab ab-ghost ab-sm" type="submit">Undo, back to pending</SubmitButton></ActionForm>
-              )}
-            </article>
-          ))}
+                {pays.map((p, i) => {
+                  const latest = i === pays.length - 1;
+                  return (
+                    <div key={p.id} style={{ borderTop: "1px solid var(--line)", paddingTop: 12, display: "grid", gap: 10 }}>
+                      <dl className="pt-kv">
+                        <div><dt>Payment {i + 1}</dt><dd><b>{rs(p.amount)}</b> <span className={pill(p.status)}>{p.status === "partial" ? "Part paid" : STATE_LABEL[p.status]}</span>{p.concession && <span className="pt-tag th-CX02"> IEEE concession</span>}</dd></div>
+                        <div><dt>Transaction ID</dt><dd>{p.txn_id}</dd></div>
+                        <div><dt>Submitted</dt><dd>{when(p.created_at)} by {p.submitted_by_email}</dd></div>
+                        {p.concession && <div><dt>IEEE membership</dt><dd><b>{p.ieee_member_id}</b> · {p.participants?.full_name ?? "member removed"}</dd></div>}
+                        {p.review_note && <div><dt>Note to team</dt><dd>{p.review_note}</dd></div>}
+                      </dl>
+                      {urls[p.receipt_path]
+                        ? <a href={urls[p.receipt_path]} target="_blank" rel="noopener noreferrer" className="link">View receipt {i + 1}</a>
+                        : <p className="amuted">Receipt image not found.</p>}
+
+                      {p.status === "pending" ? (
+                        <div className="pt-decide">
+                          <ActionForm action={approvePayment}><input type="hidden" name="id" value={p.id} /><SubmitButton className="ab ab-ok" type="submit">Approve and confirm the team</SubmitButton></ActionForm>
+                          <details className="pt-danger">
+                            <summary>Reject or mark short</summary>
+                            <ActionForm action={rejectPayment}>
+                              <input type="hidden" name="id" value={p.id} />
+                              <label className="pt-field">Reason shown to the team<input className="ainput" name="reason" required minLength={3} maxLength={300} /></label>
+                              <label className="pt-field">Balance due (₹) <small>Fill only if this money was received but is short. Leave empty if it was not received.</small><input className="ainput" type="number" name="due" min={1} max={5000} /></label>
+                              <SubmitButton className="ab ab-danger ab-sm" type="submit">Submit</SubmitButton>
+                            </ActionForm>
+                          </details>
+                        </div>
+                      ) : latest && (
+                        <ActionForm action={reopenPayment}><input type="hidden" name="id" value={p.id} /><SubmitButton className="ab ab-ghost ab-sm" type="submit">Undo, back to pending</SubmitButton></ActionForm>
+                      )}
+                    </div>
+                  );
+                })}
+              </article>
+            );
+          })}
         </div>
       )}
 
       {unpaid.length > 0 && (
         <details className="acard pt-unpaid">
-          <summary>Shortlisted teams without a payment ({unpaid.length})</summary>
+          <summary>Shortlisted teams with money outstanding ({unpaid.length})</summary>
           <ul>
             {unpaid.map((t) => {
               const lead = t.participants.find((m) => m.is_leader) ?? t.participants[0];

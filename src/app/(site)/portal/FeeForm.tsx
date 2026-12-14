@@ -137,7 +137,7 @@ export function FeeForm({ team, members, detailsComplete, amounts, due, payment,
         {steps.map((s, i) => <li key={s} className={i === step ? "on" : i < step ? "done" : ""} aria-current={i === step ? "step" : undefined}><span>{i + 1}</span>{s}</li>)}
       </ol>
 
-      {note && <p className="pr-warn" role="status"><b>Your previous payment was not accepted.</b> {note}</p>}
+      {note && <p className="pr-warn" role="status"><b>{due ? "Your payment was short." : "Your previous payment was not accepted."}</b> {note}</p>}
       {due && <p className="pr-warn" role="status">A balance of <b>{rs(due)}</b> is due for your team. You do not need to pay the full fee again.</p>}
 
       {name === "Team" && (
