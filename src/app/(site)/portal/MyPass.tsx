@@ -5,13 +5,23 @@ import { Download } from "lucide-react";
 
 type Props = { code: string; name: string; team: string; theme: string; role: string };
 
+function loadBrandLogo() {
+  return new Promise<HTMLImageElement>((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error("Could not load the CircuitX logo"));
+    image.src = "/brand/circuitx-logo.png";
+  });
+}
+
 /** The signed-in person's own pass, with a PNG download drawn on a canvas (no extra libraries). */
 export function MyPass({ code, name, team, theme, role }: Props) {
   const qr = useRef<HTMLCanvasElement>(null);
 
-  function download() {
+  async function download() {
     const src = qr.current;
     if (!src) return;
+    const logo = await loadBrandLogo();
     const W = 1080, H = 1500;
     const c = document.createElement("canvas");
     c.width = W; c.height = H;
@@ -23,7 +33,9 @@ export function MyPass({ code, name, team, theme, role }: Props) {
     g.fillStyle = bg; g.fillRect(0, 0, W, H);
     g.fillStyle = "#ffb347"; g.fillRect(0, 0, W, 16);
     g.textAlign = "center";
-    g.fillStyle = "#19e68c"; g.font = `700 44px ${font}`; g.fillText("CIRCUITX'26  ·  EVENT PASS", W / 2, 130);
+    // The PNG source includes transparent margins; crop them so the brand mark is visually centred above the title.
+    g.drawImage(logo, 390, 180, 1400, 360, 360, 25, 360, 93);
+    g.fillStyle = "#19e68c"; g.font = `700 44px ${font}`; g.fillText("CIRCUITX'26  ·  EVENT PASS", W / 2, 175);
     let size = 110;
     do { g.font = `800 ${size}px ${font}`; size -= 4; } while (g.measureText(name.toUpperCase()).width > W - 120 && size > 40);
     g.fillStyle = "#fff"; g.fillText(name.toUpperCase(), W / 2, 290);
