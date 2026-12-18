@@ -39,7 +39,7 @@ export function ExportPayments() {
       const tx = wb.addWorksheet("Transactions", { views: [{ state: "frozen", ySplit: 1 }] });
       const cols = (list: [string, number][]) => list.map(([header, width]) => ({ header, width }));
       summary.columns = cols([["Regn ID", 14], ["Team", 24], ["Theme", 8], ["Team status", 14], ["Payment", 13], ["Total received (₹)", 18], ["Balance due (₹)", 16], ["Awaiting review (₹)", 19], ["Transaction IDs", 34], ["Leader", 22], ["Leader phone", 14], ["Leader email", 30]]);
-      tx.columns = cols([["Regn ID", 14], ["Team", 24], ["Payment no.", 12], ["Amount (₹)", 12], ["Status", 13], ["Category", 17], ["Transaction ID", 22], ["Submitted (IST)", 22], ["Submitted by", 30], ["IEEE ID", 12], ["IEEE member", 22], ["Reviewed by", 28], ["Reviewed (IST)", 22], ["Note", 30], ["Receipt", 32]]);
+      tx.columns = cols([["Regn ID", 14], ["Team", 24], ["Payment no.", 12], ["Amount (₹)", 12], ["Status", 13], ["Category", 17], ["Transaction ID", 22], ["Submitted (IST)", 22], ["Submitted by", 30], ["IEEE ID", 12], ["IEEE member", 22], ["Reviewed by", 28], ["Reviewed (IST)", 22], ["Note", 30], ["Receipt link", 18], ["Receipt image", 32]]);
 
       let missing = 0, done = 0;
       for (const t of teams) {
@@ -60,14 +60,17 @@ export function ExportPayments() {
             p.txn_id, when(p.created_at), p.submitted_by_email, p.ieee_member_id ?? "",
             t.participants.find((m) => m.id === p.ieee_participant_id)?.full_name ?? "",
             p.reviewed_by ?? "", when(p.reviewed_at), p.review_note ?? ""]);
+          const link = row.getCell(15);
+          link.value = { text: "Open receipt", hyperlink: `${location.origin}/admincircuitx/participants/payments/receipt/${p.id}` };
+          link.font = { color: { argb: "FF0563C1" }, underline: true };
           row.alignment = { vertical: "top", wrapText: true };
           try {
             const img = await receipt(p.receipt_url ?? "");
             const width = Math.min(200, 320 / img.ratio);
-            tx.addImage(wb.addImage({ base64: img.data, extension: "jpeg" }), { tl: { col: 14, row: row.number - 1 }, ext: { width, height: width * img.ratio }, editAs: "oneCell" } as never);
+            tx.addImage(wb.addImage({ base64: img.data, extension: "jpeg" }), { tl: { col: 15, row: row.number - 1 }, ext: { width, height: width * img.ratio }, editAs: "oneCell" } as never);
             row.height = width * img.ratio * 0.75 + 6;
           } catch {
-            row.getCell(15).value = "Not available";
+            row.getCell(16).value = "Not available";
             missing++;
           }
         }

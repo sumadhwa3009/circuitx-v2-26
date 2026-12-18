@@ -1,0 +1,15 @@
+.ck { display: grid; gap: 14px; max-width: 520px; }
+.ck-points, .ck-manual { display: flex; flex-wrap: wrap; gap: 8px; }
+.ck-manual .ainput { flex: 1; min-width: 0; }
+.ck-result { display: grid; gap: 4px; min-height: 108px; align-content: center; text-align: center; padding: 14px; border-radius: 16px; background: var(--panel); border: 3px solid var(--line2); }
+.ck-result b { font-size: 1.6rem; color: #fff; }
+.ck-result.ok { border-color: var(--emerald); background: rgba(25,230,140,.18); }
+.ck-result.limit { border-color: var(--amber); background: rgba(255,179,71,.18); }
+.ck-result.not_found, .ck-result.not_confirmed, .ck-result.error { border-color: var(--ember); background: rgba(255,90,44,.18); }
+.ck-video { width: 100%; border-radius: 16px; }
+.ck-items { max-width: 720px; margin-top: 28px; display: grid; gap: 10px; }
+.ck-item { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); }
+.ck-item .ainput[name="label"] { flex: 1 1 180px; min-width: 0; }
+.ck-item .ainput[name="max"] { width: 72px; }
+.ck-item select { width: auto; }
+.ck-item label { display: inline-flex; align-items: center; gap: 6px; font-size: .9rem; }

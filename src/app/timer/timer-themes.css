@@ -1,0 +1,99 @@
+/* /timer themes: Santa (default look) + Doom. Visual only. The theme lives on .tm[data-theme]. */
+.tm { --dg: #2ecc71; --dg-deep: #0f5a2e; --dg-glow: rgba(46,204,113,.55); --accent: #e0362a; --accent-glow: rgba(224,54,42,.6);
+  --metal: linear-gradient(180deg,#fff 0%,#dfe5e8 28%,#9aa5ab 48%,#eef2f3 56%,#b9c2c7 72%,#6c777d 100%);
+  --steel-red: linear-gradient(180deg,#ffe3df 0%,#ff8a7e 30%,#c0392b 50%,#ff9d92 58%,#d9483b 74%,#7a140c 100%); }
+
+/* ---------- Santa: slow photo scenes drifting behind the clock ---------- */
+.tm-scenes { position: absolute; inset: 0; z-index: 0; pointer-events: none; transition: opacity .8s; }
+.tm-scenes i { position: absolute; inset: -4%; background-size: cover; background-position: center; opacity: 0; animation: tmScene 66s ease-in-out infinite; }
+.tm-scenes i:nth-child(1) { background-image: url(/art/santa.jpg); }
+.tm-scenes i:nth-child(2) { background-image: url(/art/sleigh.jpg); animation-delay: -44s; }
+.tm-scenes i:nth-child(3) { background-image: url(/art/village.jpg); animation-delay: -22s; }
+@keyframes tmScene { 0% { opacity: 0; transform: scale(1.04) translate(-1%, 0); } 8%, 30% { opacity: .38; } 36%, 100% { opacity: 0; transform: scale(1.16) translate(1.5%, -1%); } }
+
+/* ---------- Doom backdrop ---------- */
+.tm-doom-bg { position: absolute; inset: 0; z-index: 0; pointer-events: none; opacity: 0; transition: opacity .9s; background: radial-gradient(ellipse at center, #062012 0%, #000 75%); }
+.tm-doom-bg video { width: 100%; height: 100%; object-fit: cover; filter: saturate(.55) brightness(.8) contrast(1.08); }
+.tm-doom-tint { position: absolute; inset: 0; background: #0d4a26; mix-blend-mode: color; opacity: .45; }
+.tm-doom-pool { position: absolute; inset: 0; background: radial-gradient(ellipse 55% 40% at 50% 47%, rgba(0,0,0,.6), rgba(0,0,0,.35) 60%, transparent), radial-gradient(ellipse at center, rgba(0,0,0,.15), rgba(0,0,0,.8)); }
+.tm-doom-scan { position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(0,0,0,.18) 0 2px, transparent 2px 4px); mix-blend-mode: multiply; }
+.tm[data-theme="doom"] .tm-doom-bg { opacity: 1; }
+.tm[data-theme="doom"] .tm-scenes, .tm[data-theme="doom"] .tm-village, .tm[data-theme="doom"] .snow { opacity: 0; }
+.tm-village { transition: opacity .9s; }
+
+/* ---------- Doom type, digits, progress ---------- */
+.tm[data-theme="doom"] { --tc: var(--dg); }
+.tm[data-theme="doom"][data-tone="ember"] { --tc: var(--accent); }
+.tm[data-theme="doom"] .logo img { filter: drop-shadow(0 0 18px rgba(46,204,113,.4)); }
+.tm[data-theme="doom"] .tm-lead { font-family: var(--font-cinzel), Georgia, serif; font-weight: 700; letter-spacing: .35em; text-transform: uppercase; color: color-mix(in srgb, var(--tc) 70%, #fff); }
+.tm[data-theme="doom"] .tm-cell b { font-family: var(--font-orbitron), monospace; font-weight: 900; letter-spacing: .04em; background: var(--metal); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none;
+  filter: drop-shadow(0 0 14px var(--dg-glow)) drop-shadow(0 0 48px rgba(46,204,113,.28)) drop-shadow(0 6px 0 rgba(0,0,0,.5)); }
+.tm[data-theme="doom"] .tm-sep { font-family: var(--font-orbitron), monospace; filter: drop-shadow(0 0 12px var(--tc)); }
+.tm[data-theme="doom"] .tm-cell span, .tm[data-theme="doom"] .tm-mark { font-family: var(--font-cinzel), Georgia, serif; font-weight: 700; letter-spacing: .3em; text-transform: uppercase; color: rgba(225,235,230,.65); }
+.tm[data-theme="doom"][data-tone="ember"] .tm-cell b { background: var(--steel-red); -webkit-background-clip: text; background-clip: text;
+  filter: drop-shadow(0 0 16px var(--accent-glow)) drop-shadow(0 0 50px rgba(224,54,42,.35)) drop-shadow(0 6px 0 rgba(0,0,0,.5)); animation: tmDoomPulse 1.2s ease-in-out infinite; }
+@keyframes tmDoomPulse { 50% { filter: drop-shadow(0 0 28px var(--accent-glow)) drop-shadow(0 0 90px rgba(224,54,42,.55)) drop-shadow(0 6px 0 rgba(0,0,0,.5)); } }
+.tm[data-theme="doom"] .tm-line { background: rgba(140,160,150,.22); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); }
+.tm[data-theme="doom"] .tm-fill { background: repeating-linear-gradient(90deg, transparent 0 18px, rgba(200,255,220,.35) 18px 22px, transparent 22px 40px), linear-gradient(90deg, var(--dg-deep), var(--dg));
+  background-size: 40px 100%, 100% 100%; box-shadow: 0 0 16px var(--dg-glow), 0 0 40px rgba(46,204,113,.25); animation: tmConduit 1.2s linear infinite; }
+.tm[data-theme="doom"][data-tone="ember"] .tm-fill { background: repeating-linear-gradient(90deg, transparent 0 18px, rgba(255,210,200,.35) 18px 22px, transparent 22px 40px), linear-gradient(90deg, #5a0d07, var(--accent)); background-size: 40px 100%, 100% 100%; box-shadow: 0 0 16px var(--accent-glow); }
+@keyframes tmConduit { to { background-position: 40px 0, 0 0; } }
+/* gem checkpoints become steel rivets that ignite */
+.tm[data-theme="doom"] .gem-pin, .tm[data-theme="doom"] .gem-pin.lit { width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; animation: none; filter: none;
+  background: radial-gradient(circle at 35% 30%, #f2f5f6, #8d989e 55%, #3c4448); box-shadow: 0 0 0 2px rgba(0,0,0,.6), 0 2px 4px rgba(0,0,0,.6); }
+.tm[data-theme="doom"] .gem-pin::before, .tm[data-theme="doom"] .gem-pin::after { display: none; }
+.tm[data-theme="doom"] .gem-pin.lit { background: radial-gradient(circle at 50% 50%, #eafff1 0 18%, var(--tc) 40%, #3c4448 75%); box-shadow: 0 0 0 2px rgba(0,0,0,.6), 0 0 14px var(--tc), 0 0 30px var(--tc); }
+.tm[data-theme="doom"] .tm-end h1 { font-family: var(--font-orbitron), monospace; background: var(--metal); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; filter: drop-shadow(0 0 22px var(--dg-glow)) drop-shadow(0 0 70px rgba(46,204,113,.35)); }
+.tm[data-theme="doom"] .tm-end p { font-family: var(--font-cinzel), Georgia, serif; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: color-mix(in srgb, var(--dg) 45%, #fff); }
+.tm[data-theme="doom"] .tm-msg { font-family: var(--font-cinzel), Georgia, serif; border-left-color: var(--dg); background: rgba(2,10,5,.85); }
+.tm[data-theme="doom"] .tm-final { background: rgba(8,0,0,.9); }
+.tm[data-theme="doom"] .tm-final b { background: var(--steel-red); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; filter: drop-shadow(0 0 40px var(--accent-glow)) drop-shadow(0 0 120px rgba(224,54,42,.5)); }
+
+/* ---------- Theme switch (manual) ---------- */
+.tm-theme { position: absolute; top: 14px; right: 14px; z-index: 30; display: grid; grid-template-columns: 1fr 1fr; border: 1px solid rgba(255,255,255,.18); border-radius: 8px; overflow: hidden;
+  background: rgba(4,6,26,.6); backdrop-filter: blur(6px); opacity: .28; transition: opacity .3s; }
+.tm-theme:hover, .tm-theme:focus-within { opacity: 1; }
+.tm-theme button { padding: 9px 14px; border: 0; background: transparent; color: #cfd8e6; cursor: pointer; font: 600 .72rem/1 var(--f-mono); letter-spacing: .14em; text-transform: uppercase; transition: background .25s, color .25s; }
+.tm-theme button[aria-checked="true"] { background: var(--emerald); color: #04140c; }
+.tm-theme button[aria-checked="true"][data-t="doom"] { background: #0f5a2e; color: #eafff1; box-shadow: inset 0 0 0 1px #2ecc71; }
+.tm.xfactor .tm-theme { opacity: 0; }
+
+/* ---------- Theme change effects ---------- */
+.tm-flash { position: absolute; inset: 0; z-index: 80; pointer-events: none; opacity: 0; background: #fff; }
+.tm.flipping .tm-flash { animation: tmFlash .7s ease-out; }
+.tm.flipping[data-theme="doom"] .tm-flash { background: #2ecc71; }
+.tm.flipping .tm-main { animation: tmGlitch .5s steps(2); }
+@keyframes tmFlash { 0% { opacity: .85; } 100% { opacity: 0; } }
+@keyframes tmGlitch { 0% { transform: translate(6px,-3px); filter: hue-rotate(90deg); } 33% { transform: translate(-6px,2px); } 66% { transform: translate(3px,4px); filter: none; } 100% { transform: none; } }
+
+/* surprise reveal / Doom takeover: black, green glow builds, title, then the clip and clock arrive */
+.tm-takeover { position: absolute; inset: 0; z-index: 85; display: grid; place-items: center; background: #000; opacity: 0; pointer-events: none; }
+.tm-takeover-glow { position: absolute; inset: 0; background: radial-gradient(ellipse 45% 35% at 50% 50%, rgba(46,204,113,.45), transparent 70%); opacity: 0; }
+.tm-takeover p { position: relative; font: 900 clamp(2rem,6vw,5.5rem)/1 var(--font-cinzel), Georgia, serif; letter-spacing: .25em; text-transform: uppercase; text-align: center; opacity: 0;
+  background: var(--metal); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 24px rgba(46,204,113,.7)); }
+.tm.xfactor .tm-takeover { animation: tmToVeil 4.2s ease-in-out forwards; }
+.tm.xfactor .tm-takeover-glow { animation: tmToGlow 4.2s ease-in-out forwards; }
+.tm.xfactor .tm-takeover p { animation: tmToText 4.2s ease-out forwards; }
+.tm.xfactor .tm-main { animation: tmToStage 4.2s ease-out forwards; }
+.tm.xfactor .tm-msg { opacity: 0; }
+@keyframes tmToVeil { 0%, 55% { opacity: 1; } 78%, 100% { opacity: 0; } }
+@keyframes tmToGlow { 0%, 8% { opacity: 0; } 35% { opacity: 1; } 60% { opacity: .8; } 100% { opacity: 0; } }
+@keyframes tmToText { 0%, 15% { opacity: 0; transform: scale(1.12); letter-spacing: .6em; } 35% { opacity: 1; transform: scale(1); letter-spacing: .25em; } 55% { opacity: 1; } 70%, 100% { opacity: 0; transform: scale(.96); } }
+@keyframes tmToStage { 0%, 62% { opacity: 0; transform: scale(1.06); filter: blur(12px); } 100% { opacity: 1; transform: none; filter: none; } }
+
+@media (max-width: 600px) { .tm-theme button { padding: 8px 10px; } }
+@media (prefers-reduced-motion: reduce) {
+  .tm-scenes i, .tm[data-theme="doom"] .tm-fill, .tm[data-theme="doom"][data-tone="ember"] .tm-cell b { animation: none; }
+  .tm-scenes i:first-child { opacity: .3; }
+  .tm.xfactor .tm-takeover-glow, .tm.xfactor .tm-takeover p, .tm.xfactor .tm-main, .tm.flipping .tm-main { animation: none; }
+  .tm.xfactor .tm-takeover { animation: tmToVeilCalm 1s ease-out forwards; }
+}
+@keyframes tmToVeilCalm { from { opacity: 1; } to { opacity: 0; } }
+
+/* Doom digits (Orbitron) are wider than Santa's: size them so hours : minutes : seconds always fit */
+.tm[data-theme="doom"] .tm-clock { max-width: 96vw; gap: clamp(2px, .8vw, 12px); }
+.tm[data-theme="doom"] .tm-unit { gap: clamp(2px, .8vw, 12px); }
+.tm[data-theme="doom"] .tm-cell { min-width: 0; }
+.tm[data-theme="doom"] .tm-cell b { font-size: clamp(2.6rem, 12vw, 13rem); letter-spacing: .02em; }
+.tm[data-theme="doom"] .tm-sep { font-size: clamp(2.2rem, 8vw, 9rem); }
+.tm[data-theme="doom"] .tm-cell span { font-size: clamp(.6rem, 1.2vw, .95rem); letter-spacing: .25em; }

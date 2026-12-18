@@ -8,7 +8,7 @@ export type ExportTeam = {
   participants: { id: string; full_name: string; email: string; phone: string; is_leader: boolean }[];
 };
 export type ExportPay = {
-  team_id: string; amount: number; concession: boolean; ieee_member_id: string | null; ieee_participant_id: string | null;
+  id: string; team_id: string; amount: number; concession: boolean; ieee_member_id: string | null; ieee_participant_id: string | null;
   txn_id: string; receipt_path: string; status: PayStatus; review_note: string | null; submitted_by_email: string;
   created_at: string; reviewed_by: string | null; reviewed_at: string | null; receipt_url: string | null;
 };

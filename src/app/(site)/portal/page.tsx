@@ -13,7 +13,10 @@ import { EmailLinkForm } from "./EmailLinkForm";
 import { PortalSignOut } from "./PortalSignOut";
 import { FeeForm } from "./FeeForm";
 import { ParticipantDetailsForm } from "./ParticipantDetailsForm";
+import { PortalHero } from "./PortalHero";
+import { MyPass } from "./MyPass";
 import "./portal.css";
+import "./portal-ui.css";
 
 export const metadata: Metadata = { title: "Participant portal", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
@@ -22,7 +25,7 @@ type Team = { id: string; regn_id: string; name: string; theme: Theme; status: "
 type Member = { id: string; full_name: string; email: string; phone: string; college: string | null; usn: string | null; is_leader: boolean };
 type Pay = {
   id: string; amount: number; concession: boolean; ieee_member_id: string | null; ieee_participant_id: string | null; txn_id: string;
-  receipt_path: string; status: "pending" | "approved" | "rejected" | "partial"; review_note: string | null; created_at: string;
+  receipt_path: string; status: "pending" | "approved" | "rejected"; review_note: string | null; created_at: string;
 };
 
 const rs = (n: number) => `₹${n.toLocaleString("en-IN")}`;
@@ -31,7 +34,7 @@ const when = (iso: string) => new Date(iso).toLocaleString("en-IN", { timeZone: 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
     <>
-      <PageBanner art="santa" title="Participant portal" intro="For shortlisted teams: check your team details and pay the Round 2 fee." />
+      <PageBanner art="santa" title="Participant portal" intro="For shortlisted teams: your pass, your team details and the Round 2 fee." />
       <section className="sec"><div className="wrap portal">{children}</div></section>
     </>
   );
@@ -49,7 +52,7 @@ export default async function Portal({ searchParams }: { searchParams: Promise<{
           {reason === "timeout" && <p className="pr-note">You were signed out after a period of inactivity. Please sign in again.</p>}
           {error === "auth" && <p className="pr-fail" role="alert">Sign-in failed. Please try again.</p>}
           <h2>Sign in to continue</h2>
-          <p>Use the <b>same email address you registered with on Unstop</b>. Any member of your team can sign in and pay the fee for the whole team.</p>
+          <p>Use the <b>same email address you registered with on Unstop</b>. Every member signs in with their own email to see their own pass. Any member can pay the fee for the whole team.</p>
           <GoogleSignInButton next="/portal" label="Sign in with Google" />
           <EmailLinkForm />
           <p className="pr-muted">By signing in you agree to the <Link className="link" href="/terms">Terms &amp; Conditions</Link> and the <Link className="link" href="/privacy">Privacy Policy</Link>.</p>
@@ -92,13 +95,17 @@ export default async function Portal({ searchParams }: { searchParams: Promise<{
     );
   }
   const members = (ms ?? []) as Member[];
+  const mine = members.find((m) => m.id === me.id);
   const pays = (ps ?? []) as Pay[];
   const active = pays.find((p) => p.status === "approved" || p.status === "pending");
   const latest = pays[0];
-  const paid = pays.filter((p) => p.status === "approved" || p.status === "partial");
-  const total = paid.reduce((n, p) => n + p.amount, 0);
   const canEditDetails = !pays.some((p) => p.status === "approved");
   const confirmedByAdmin = !active && (team.status === "confirmed" || team.fee_status === "paid" || team.fee_status === "waived");
+  const confirmed = team.status !== "withdrawn" && (active?.status === "approved" || confirmedByAdmin || team.status === "confirmed");
+
+  // only the signed-in person's own pass is ever fetched
+  const { data: myCode } = confirmed ? await supabase.rpc("my_pass") : { data: null };
+  const stage = team.status === "waitlisted" || team.status === "withdrawn" ? 0 : confirmed ? 4 : active?.status === "pending" ? 2 : 1;
 
   const open = !!set?.is_open && (!set.closes_at || Date.parse(set.closes_at) > Date.now());
   const deadline = schedule.find((s) => s.title === "Round 2 registrations close");
@@ -116,18 +123,20 @@ export default async function Portal({ searchParams }: { searchParams: Promise<{
       <SessionGuard idleMs={POLICY.participant.idleMs} loginPath="/portal" area="participant" />
       <div className="pr-user"><span>Signed in as <b>{user.email}</b></span><PortalSignOut /></div>
 
+      <PortalHero first={(mine?.full_name ?? me.full_name).split(" ")[0]} team={team.name} regn={team.regn_id} theme={`${team.theme} · ${THEME_NAMES[team.theme]}`} status={team.status} stage={stage} />
+
+      {typeof myCode === "string" && myCode && (
+        <MyPass code={myCode} name={mine?.full_name ?? me.full_name} team={team.name} theme={team.theme} role={mine?.is_leader ? "Team leader" : "Team member"} />
+      )}
+
       <section className="pr-card">
-        <div className="pr-head">
-          <div>
-            <p className="pr-code">Regn ID {team.regn_id}</p>
-            <h2>{team.name}</h2>
-            <p className="pr-muted">{team.theme} · {THEME_NAMES[team.theme]}</p>
-          </div>
-          <span className={`pr-pill ${team.status}`}>{team.status}</span>
-        </div>
+        <h2>Your team</h2>
         <ul className="pr-members">
           {members.map((m) => (
-            <li key={m.id}><b>{m.full_name}</b>{m.is_leader && <span className="pr-tag">Leader</span>}<small>{m.email} · {m.phone}</small></li>
+            <li key={m.id}>
+              <b>{m.full_name}</b>{m.id === me.id && <span className="pr-tag">You</span>}{m.is_leader && <span className="pr-tag">Leader</span>}
+              {m.id === me.id && <small>{m.email} · {m.phone}</small>}
+            </li>
           ))}
         </ul>
         <p className="pr-muted">{canEditDetails ? "Use Team details below to correct mobile numbers or institution and to add every member's USN / Student ID." : "Your payment has been approved, so team details are locked. Contact the organisers if any detail needs correction."}</p>
@@ -146,7 +155,7 @@ export default async function Portal({ searchParams }: { searchParams: Promise<{
           <>
             <p className="pr-ok"><b>Payment received.</b> Your team is confirmed for the final round.</p>
             <WhatsAppGroupLink />
-            <dl className="pr-dl"><div><dt>Amount</dt><dd>{rs(total)}</dd></div><div><dt>Transaction ID</dt><dd>{paid.map((p) => p.txn_id).join(", ")}</dd></div><div><dt>Submitted</dt><dd>{when(active.created_at)}</dd></div></dl>
+            <dl className="pr-dl"><div><dt>Amount</dt><dd>{rs(active.amount)}</dd></div><div><dt>Transaction ID</dt><dd>{active.txn_id}</dd></div><div><dt>Submitted</dt><dd>{when(active.created_at)}</dd></div></dl>
           </>
         ) : active?.status === "pending" ? (
           <>
@@ -176,7 +185,7 @@ export default async function Portal({ searchParams }: { searchParams: Promise<{
             due={team.fee_due}
             payment={{ qrImage: payment.qrImage, upiId: payment.upiId, payeeName: payment.payeeName }}
             deadline={deadlineText}
-            note={latest?.status === "rejected" || latest?.status === "partial" ? latest.review_note : null}
+            note={latest?.status === "rejected" ? latest.review_note : null}
           />
         )}
       </section>

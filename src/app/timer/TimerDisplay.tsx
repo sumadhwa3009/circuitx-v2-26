@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
+import { Cinzel, Orbitron } from "next/font/google";
 import { split } from "@/lib/time";
 import { TIMER_COLUMNS, effectiveNow, fromRow, type TimerRow, type TimerSettings } from "@/lib/timer";
 import { createClient } from "@/lib/supabase/client";
@@ -9,9 +10,23 @@ import { Village } from "@/components/Art";
 import { Logo } from "@/components/Logo";
 import { GEM_COLORS } from "@/components/Gauntlet";
 import { Confetti } from "./Confetti";
+import "./timer-themes.css";
+
+const cinzel = Cinzel({ subsets: ["latin"], weight: ["700", "900"], variable: "--font-cinzel", display: "swap" });
+const orbitron = Orbitron({ subsets: ["latin"], weight: ["700", "900"], variable: "--font-orbitron", display: "swap" });
 
 const SURPRISE_BANNER_MS = 10 * 60 * 1000;
+const DOOM_VIDEO = "/videos/doom.mp4";
+const THEME_KEY = "circuitx-timer-theme";
 const pad = (n: number) => String(n).padStart(2, "0");
+
+type Theme = "santa" | "doom";
+const COPY = {
+  santa: { sync: "Syncing the clock", after: "The final phase is over", paused: "The clock is paused", before: "The final phase begins in", live: "Time left in the final phase",
+    endTitle: "Time's up.", endText: "Teams, stop building your projects. Thank you for building through the night." },
+  doom: { sync: "Doom is stirring", after: "Doom has spoken", paused: "Doom is patient", before: "Doom awakens in", live: "Doom grants you",
+    endTitle: "Doom has spoken", endText: "Hands off the keyboards. Thank you for building through the night." },
+} as const;
 
 /** Follows the admin's settings live (realtime), with a 30 second poll as a safety net. */
 function useTimerSettings(initial: TimerSettings) {
@@ -59,10 +74,10 @@ function useClock() {
         if (!res.ok) throw new Error("bad status");
         const { now: server } = (await res.json()) as { now: number };
         const rtt = performance.now() - t0;
-        offset.current = server + rtt / 2 - Date.now(); // assume the reply took half the round trip
+        offset.current = server + rtt / 2 - Date.now();
         if (!dead) setSynced(true);
       } catch {
-        if (!dead) setSynced((p) => p ?? false); // keep the last good offset if we already had one
+        if (!dead) setSynced((p) => p ?? false);
       } finally {
         clearTimeout(timeout);
       }
@@ -118,9 +133,47 @@ function useWakeLock() {
   }, []);
 }
 
+/** Santa / Doom. Remembered in this browser; other open /timer tabs follow. Changing plays a flash (Santa) or the full takeover (Doom). */
+function useTheme() {
+  const [theme, setThemeState] = useState<Theme>("santa");
+  const [fx, setFx] = useState<"" | "xfactor" | "flipping">("");
+  const ref = useRef<Theme>("santa");
+  const timer = useRef(0);
+
+  const play = useCallback((t: Theme) => {
+    clearTimeout(timer.current);
+    setFx(t === "doom" ? "xfactor" : "flipping");
+    timer.current = window.setTimeout(() => setFx(""), t === "doom" ? 4300 : 800);
+  }, []);
+
+  const set = useCallback((t: Theme) => {
+    if (ref.current === t) return;
+    ref.current = t;
+    setThemeState(t);
+    play(t);
+    try { localStorage.setItem(THEME_KEY, t); } catch { /* private mode */ }
+  }, [play]);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(THEME_KEY);
+      if (saved === "doom" || saved === "santa") { ref.current = saved; setThemeState(saved); }
+    } catch { /* ignore */ }
+    const onStorage = (e: StorageEvent) => {
+      const v = e.newValue;
+      if (e.key === THEME_KEY && (v === "doom" || v === "santa") && v !== ref.current) { ref.current = v; setThemeState(v); play(v); }
+    };
+    window.addEventListener("storage", onStorage);
+    return () => { window.removeEventListener("storage", onStorage); clearTimeout(timer.current); };
+  }, [play]);
+
+  return { theme, fx, set };
+}
+
 export function TimerDisplay({ initial }: { initial: TimerSettings }) {
   const settings = useTimerSettings(initial);
   const { now } = useClock();
+  const { theme, fx, set: setTheme } = useTheme();
   useWakeLock();
 
   const { start, end, surprise, message } = settings;
@@ -143,7 +196,56 @@ export function TimerDisplay({ initial }: { initial: TimerSettings }) {
   const pulse = live && !paused && remSec <= 600;
   const surpriseOn = live && eff !== null && surprise !== null && eff >= surprise && eff < surprise + SURPRISE_BANNER_MS;
 
-  const shownMessage = surpriseOn ? "Midnight. The surprise begins now." : message;
+  const copy = COPY[theme];
+  const shownMessage = surpriseOn ? (theme === "doom" ? "Midnight. Doom has arrived." : "Midnight. The surprise begins now.") : message;
+
+  // Surprise reveal: switch to Doom automatically, once. The "already revealed" flag is shared by every open tab
+  // (so a refresh or a second screen never re-triggers it, and a manual switch back to Santa stays). ?at= demos don't set it.
+  const revealed = useRef<string | null>(null);
+  useEffect(() => {
+    if (surprise === null || eff === null) return;
+    const key = `circuitx-timer-reveal-${surprise}`;
+    const demo = !Number.isNaN(Date.parse(new URLSearchParams(location.search).get("at") ?? ""));
+    if (live && eff >= surprise) {
+      if (revealed.current === key) return;
+      let seen = false;
+      try { seen = !!localStorage.getItem(key); } catch { /* ignore */ }
+      if (seen && !demo) { revealed.current = key; return; }
+      revealed.current = key;
+      if (!demo) { try { localStorage.setItem(key, "1"); } catch { /* ignore */ } }
+      setTheme("doom");
+    } else if (eff < surprise) {
+      revealed.current = null;
+      if (!demo) { try { localStorage.removeItem(key); } catch { /* ignore */ } }
+    }
+  }, [live, eff, surprise, setTheme]);
+
+  // T toggles the theme
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement | null)?.closest("input, textarea")) return;
+      if (e.key.toLowerCase() === "t") setTheme(theme === "santa" ? "doom" : "santa");
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [theme, setTheme]);
+
+  // Doom clip plays only while Doom is showing. Retries on canplay / first interaction if the browser blocks autoplay.
+  const vid = useRef<HTMLVideoElement>(null);
+  const [vidBad, setVidBad] = useState(false);
+  useEffect(() => {
+    const v = vid.current;
+    if (!v) return;
+    if (theme !== "doom") { v.pause(); return; }
+    v.muted = true; v.defaultMuted = true; v.loop = true; v.playsInline = true;
+    if (!v.getAttribute("src")) { v.src = DOOM_VIDEO; v.load(); }
+    const go = () => { v.play().catch((err) => console.warn("[timer] doom video play blocked:", err)); };
+    go();
+    v.addEventListener("canplay", go);
+    window.addEventListener("pointerdown", go, { once: true });
+    window.addEventListener("keydown", go, { once: true });
+    return () => { v.removeEventListener("canplay", go); window.removeEventListener("pointerdown", go); window.removeEventListener("keydown", go); };
+  }, [theme]);
 
   // party poppers when the clock runs out while someone is watching
   const [confetti, setConfetti] = useState(false);
@@ -154,12 +256,7 @@ export function TimerDisplay({ initial }: { initial: TimerSettings }) {
     prevPhase.current = phase;
   }, [phase]);
 
-  const lead =
-    phase === "sync" ? "Syncing the clock"
-    : phase === "after" ? "The final phase is over"
-    : paused ? "The clock is paused"
-    : phase === "before" ? "The final phase begins in"
-    : "Time left in the final phase";
+  const lead = phase === "sync" ? copy.sync : phase === "after" ? copy.after : paused ? copy.paused : phase === "before" ? copy.before : copy.live;
 
   const cells: [string, string][] = phase === "sync"
     ? [["--", "Hours"], ["--", "Minutes"], ["--", "Seconds"]]
@@ -172,19 +269,30 @@ export function TimerDisplay({ initial }: { initial: TimerSettings }) {
   ];
 
   return (
-    <div className="tm" data-tone={tone} data-pulse={pulse ? "1" : "0"} data-paused={paused ? "1" : "0"}>
+    <div className={`tm ${cinzel.variable} ${orbitron.variable} ${fx}`} data-theme={theme} data-tone={tone} data-pulse={pulse ? "1" : "0"} data-paused={paused ? "1" : "0"}>
+      <div className="tm-scenes" aria-hidden="true"><i /><i /><i /></div>
+      <div className="tm-doom-bg" aria-hidden="true">
+        <video ref={vid} muted loop playsInline preload="auto" hidden={vidBad} onError={(e) => { const c = e.currentTarget.error; console.warn("[timer] doom video error", c?.code, c?.message, DOOM_VIDEO); if (c?.code === 4) setVidBad(true); }} />
+        <div className="tm-doom-tint" /><div className="tm-doom-pool" /><div className="tm-doom-scan" />
+      </div>
       <div className="tm-grid" aria-hidden="true" />
-      <Snow density={0.8} />
+      {theme === "santa" && <Snow density={0.8} />}
 
       <header className="tm-top">
         <Logo height={130} priority />
       </header>
 
+      <div className="tm-theme" role="radiogroup" aria-label="Theme (press T)">
+        {(["santa", "doom"] as const).map((k) => (
+          <button key={k} type="button" role="radio" data-t={k} aria-checked={theme === k} onClick={() => setTheme(k)}>{k}</button>
+        ))}
+      </div>
+
       <div className="tm-main">
         {phase === "after" ? (
           <div className="tm-end">
-            <h1>Time&apos;s up.</h1>
-            <p>Teams, stop building your projects. Thank you for building through the night.</p>
+            <h1>{copy.endTitle}</h1>
+            <p>{copy.endText}</p>
           </div>
         ) : (
           <>
@@ -228,6 +336,9 @@ export function TimerDisplay({ initial }: { initial: TimerSettings }) {
       <Village className="tm-village" />
 
       {shownMessage && <p className={`tm-msg${surpriseOn ? " is-surprise" : ""}`} role="status">{shownMessage}</p>}
+
+      <div className="tm-flash" aria-hidden="true" />
+      <div className="tm-takeover" aria-hidden="true"><div className="tm-takeover-glow" /><p>Doom has arrived</p></div>
 
       {confetti && <Confetti onDone={endConfetti} />}
 

@@ -22,6 +22,8 @@ export default async function PanelLayout({ children }: { children: React.ReactN
   if (can(admin, "timer.manage")) nav.push({ href: "/admincircuitx/timer", label: "Build timer", icon: "timer" });
   if (can(admin, "participants.manage")) nav.push({ href: "/admincircuitx/participants", label: "Participants", icon: "participants" });
 
+  if (can(admin, "checkin.manage")) nav.push({ href: "/admincircuitx/checkin", label: "Check-in", icon: "checkin" });
+
   // The admin's own organiser-form entry (if they filled it) gives the name and the uploaded photo.
   const supabase = await createClient();
   let me: MyEntry | null = null;
