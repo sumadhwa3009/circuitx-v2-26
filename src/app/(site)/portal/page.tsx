@@ -15,6 +15,7 @@ import { FeeForm } from "./FeeForm";
 import { ParticipantDetailsForm } from "./ParticipantDetailsForm";
 import { PortalHero } from "./PortalHero";
 import { MyPass } from "./MyPass";
+import { XFactorCard, type XF } from "./XFactorCard";
 import "./portal.css";
 import "./portal-ui.css";
 
@@ -105,6 +106,7 @@ export default async function Portal({ searchParams }: { searchParams: Promise<{
 
   // only the signed-in person's own pass is ever fetched
   const { data: myCode } = confirmed ? await supabase.rpc("my_pass") : { data: null };
+  const { data: xf } = confirmed ? await supabase.rpc("my_xfactor") : { data: null }; // hidden by the database until the reveal
   const stage = team.status === "waitlisted" || team.status === "withdrawn" ? 0 : confirmed ? 4 : active?.status === "pending" ? 2 : 1;
 
   const open = !!set?.is_open && (!set.closes_at || Date.parse(set.closes_at) > Date.now());
@@ -128,6 +130,8 @@ export default async function Portal({ searchParams }: { searchParams: Promise<{
       {typeof myCode === "string" && myCode && (
         <MyPass code={myCode} name={mine?.full_name ?? me.full_name} team={team.name} theme={team.theme} role={mine?.is_leader ? "Team leader" : "Team member"} />
       )}
+
+      {confirmed && xf && <XFactorCard xf={xf as XF} />}
 
       <section className="pr-card">
         <h2>Your team</h2>

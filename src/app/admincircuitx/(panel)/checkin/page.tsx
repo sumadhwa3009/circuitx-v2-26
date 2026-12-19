@@ -1,6 +1,5 @@
 import { requireAdmin } from "@/lib/auth/permissions";
 import { createClient } from "@/lib/supabase/server";
-import { can } from "@/lib/auth/permissions";
 import { ActionForm, SubmitButton } from "@/components/ui/ActionForm";
 import { saveItem } from "./actions";
 import { Scanner, type Point } from "./Scanner";
@@ -10,7 +9,7 @@ export default async function CheckIn() {
   const admin = await requireAdmin("checkin.manage");
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("checkin_board");
-  const editor = can(admin, "participants.manage");
+  const editor = admin.role === "super_admin";
   const { data: items } = editor ? await supabase.from("checkpoints").select("key, label, max_per_person, per_team, is_active").order("sort").order("label") : { data: [] };
   const Fields = ({ i }: { i?: { label: string; max_per_person: number; per_team: boolean; is_active: boolean } }) => (
     <>
@@ -27,7 +26,7 @@ export default async function CheckIn() {
     {editor && (
         <section className="acard ck-items">
           <h2>Items and limits</h2>
-          <p className="amuted">The limit is how many times one person can be scanned for the item. Choose Team pool when the limit is shared by the whole team, whoever is scanned (for example 2 pizzas per team). Choose Per person when everyone gets their own (dinner, breakfast). Untick Active to hide an item without losing its history.</p>
+          <p className="amuted">Only super admins see this. The limit is how many times one person can be scanned for the item. Choose Team pool when the limit is shared by the whole team, whoever is scanned (for example 2 pizzas per team). Choose Per person when everyone gets their own (dinner, breakfast). Untick Active to hide an item without losing its history.</p>
           {(items ?? []).map((i) => (
             <ActionForm key={i.key} action={saveItem} className="ck-item">
               <input type="hidden" name="key" value={i.key} /><Fields i={i} /><SubmitButton className="ab ab-ghost ab-sm">Save</SubmitButton>

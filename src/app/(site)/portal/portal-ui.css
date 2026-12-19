@@ -26,3 +26,8 @@
 .mp-qr svg { width: min(220px, 60vw); height: auto; }
 .mp-qr code { color: #04061a; font: 600 1rem/1 var(--f-mono); letter-spacing: .12em; }
 @media (max-width: 640px) { .mp-ticket { grid-template-columns: 1fr; justify-items: center; } .mp-info { justify-items: center; text-align: center; } }
+
+.xf { border-top-color: var(--ember); background: radial-gradient(70% 100% at 100% 0, rgba(255,90,44,.16), transparent 60%), linear-gradient(170deg, rgba(255,255,255,.08), rgba(255,255,255,.02)); animation: apIn .5s ease-out; }
+.xf .pr-code { color: var(--ember); }
+.xf h2 { font-size: clamp(1.8rem, 4.6vw, 2.8rem); }
+.xf p:not(.pr-code):not(.pr-muted) { font-size: 1.1rem; color: #e8eef6; }
