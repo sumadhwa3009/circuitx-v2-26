@@ -1,30 +1,13 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth/permissions";
+import { requireSuperAdmin } from "@/lib/auth/super";
 import { createClient } from "@/lib/supabase/server";
 
 export type Scan = { result: "ok" | "limit" | "undone" | "nothing" | "not_found" | "not_confirmed" | "error"; name?: string; team?: string; used?: number; max?: number; per_team?: boolean };
 
-export async function scanPass(code: string, checkpoint: string): Promise<Scan> {
-  await requireAdmin("checkin.manage");
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("scan_pass", { p_code: String(code).slice(0, 200), p_checkpoint: String(checkpoint) });
-  if (error) return { result: "error" };
-  revalidatePath("/admincircuitx/checkin");
-  return data as Scan;
-}
-
-export async function undoScan(code: string, checkpoint: string): Promise<Scan> {
-  await requireAdmin("checkin.manage");
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("undo_scan", { p_code: String(code).slice(0, 200), p_checkpoint: String(checkpoint) });
-  if (error) return { result: "error" };
-  revalidatePath("/admincircuitx/checkin");
-  return data as Scan;
-}
-
 export async function saveItem(formData: FormData) {
-  const admin = await requireAdmin("participants.manage");
+  const admin = await requireSuperAdmin();
   const key = String(formData.get("key") ?? "");
   const label = String(formData.get("label") ?? "").trim().replace(/\s+/g, " ");
   const max = Number(formData.get("max"));

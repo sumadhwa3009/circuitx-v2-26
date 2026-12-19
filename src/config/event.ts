@@ -25,8 +25,8 @@ export const event = {
   timezone: "Asia/Kolkata",
   dates: { start: "2026-12-19", end: "2026-12-20", label: "19-20 December 2026" },
   build: {
-    start: "2026-12-19T17:00:00+05:30",
-    end: "2026-12-20T09:00:00+05:30",
+    start: "2026-12-19T17:12:00+05:30",
+    end: "2026-12-20T09:12:00+05:30",
     hours: 16,
   },
   team: { min: 2, max: 4 },

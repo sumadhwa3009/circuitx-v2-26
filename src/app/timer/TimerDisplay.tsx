@@ -16,7 +16,7 @@ const cinzel = Cinzel({ subsets: ["latin"], weight: ["700", "900"], variable: "-
 const orbitron = Orbitron({ subsets: ["latin"], weight: ["700", "900"], variable: "--font-orbitron", display: "swap" });
 
 const SURPRISE_BANNER_MS = 10 * 60 * 1000;
-const DOOM_VIDEO = "/videos/doom.mp4";
+const DOOM_VIDEO = "/videos/doom-web.mp4";
 const THEME_KEY = "circuitx-timer-theme";
 const pad = (n: number) => String(n).padStart(2, "0");
 

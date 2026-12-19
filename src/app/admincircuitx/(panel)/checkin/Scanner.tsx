@@ -1,16 +1,19 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import jsQR from "jsqr";
-import { scanPass, undoScan, type Scan } from "./actions";
+import { createClient } from "@/lib/supabase/client";
+import type { Scan } from "./actions";
 
 export type Point = { key: string; label: string; done: number; expected: number };
+type Detector = { detect(v: HTMLVideoElement): Promise<{ rawValue: string }[]> };
 
 const TEXT: Record<Scan["result"], string> = {
-  ok: "Allowed", limit: "Limit reached", undone: "Undone", nothing: "Nothing to undo", not_found: "Pass not recognised",
-  not_confirmed: "Team not confirmed", error: "Not saved. Check the network and scan again",
+  ok: "Allowed", limit: "Limit reached", undone: "Undone", nothing: "Nothing to undo",
+  not_found: "Pass not recognised", not_confirmed: "Team not confirmed", error: "Not saved. Check the network and scan again",
 };
 
 export function Scanner({ points }: { points: Point[] }) {
+  const [pts, setPts] = useState(points);
   const [point, setPoint] = useState(points[0]?.key ?? "");
   const [on, setOn] = useState(false);
   const [res, setRes] = useState<Scan | null>(null);
@@ -21,52 +24,75 @@ export function Scanner({ points }: { points: Point[] }) {
   const sent = useRef("");
   const last = useRef({ code: "", at: 0 });
 
+  // Straight from the browser to the database: one round trip. The database function checks the volunteer's permission itself.
+  const call = useCallback(async (fn: "scan_pass" | "undo_scan", code: string) => {
+    sent.current = code;
+    try {
+      const { data, error } = await createClient().rpc(fn, { p_code: code.slice(0, 200), p_checkpoint: point });
+      const r = (error ? { result: "error" } : data) as Scan;
+      setRes(r);
+      if (r.result === "ok" || r.result === "undone") {
+        const d = r.result === "ok" ? 1 : -1;
+        setPts((p) => p.map((x) => (x.key === point ? { ...x, done: Math.max(0, x.done + d) } : x)));
+      }
+      if (r.result === "error") last.current.code = "";
+      navigator.vibrate?.(r.result === "ok" ? 60 : [60, 40, 60]);
+    } catch { setRes({ result: "error" }); last.current.code = ""; }
+  }, [point]);
+
   const send = useCallback(async (code: string) => {
     if (busy.current) return;
     busy.current = true;
-    sent.current = code;
-    try {
-      const r = await scanPass(code, point);
-      setRes(r);
-      if (r.result === "error") last.current.code = "";
-      navigator.vibrate?.(r.result === "ok" ? 80 : [80, 60, 80]);
-    } catch { setRes({ result: "error" }); last.current.code = ""; }
-    finally { busy.current = false; }
-  }, [point]);
+    await call("scan_pass", code);
+    busy.current = false;
+  }, [call]);
 
   useEffect(() => {
     if (!on) return;
-    let stream: MediaStream | null = null, timer = 0, dead = false;
+    let stream: MediaStream | null = null, dead = false, timer = 0;
+    const BD = (window as unknown as { BarcodeDetector?: new (o: { formats: string[] }) => Detector }).BarcodeDetector;
+    const det = BD ? new BD({ formats: ["qr_code"] }) : null; // built into Chrome on Android: much faster than a JS decoder
     const canvas = document.createElement("canvas");
     const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+
+    async function read(v: HTMLVideoElement) {
+      if (det) return (await det.detect(v))[0]?.rawValue;
+      const k = Math.min(1, 640 / v.videoWidth); // decode a small frame, not full HD
+      canvas.width = Math.round(v.videoWidth * k); canvas.height = Math.round(v.videoHeight * k);
+      ctx.drawImage(v, 0, 0, canvas.width, canvas.height);
+      const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      return jsQR(img.data, img.width, img.height, { inversionAttempts: "dontInvert" })?.data;
+    }
+
     (async () => {
       try {
-        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment", width: { ideal: 1280 }, height: { ideal: 720 } } });
         const v = video.current;
         if (dead || !v) { stream.getTracks().forEach((t) => t.stop()); return; }
         v.srcObject = stream; await v.play();
-        timer = window.setInterval(() => {
-          if (!v.videoWidth || busy.current) return;
-          canvas.width = v.videoWidth; canvas.height = v.videoHeight;
-          ctx.drawImage(v, 0, 0);
-          const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
-          const code = jsQR(img.data, img.width, img.height)?.data;
-          if (!code) return;
-          const now = Date.now();
-          // the same pass held in front of the camera counts once
-          const same = code === last.current.code && now - last.current.at < 4000;
-          last.current = { code, at: now };
-          if (!same) void send(code);
-        }, 200);
+        const loop = async () => {
+          if (dead) return;
+          if (v.videoWidth && !busy.current) {
+            const code = await read(v).catch(() => undefined);
+            if (code) {
+              const now = Date.now();
+              const same = code === last.current.code && now - last.current.at < 4000; // a pass held in view counts once
+              last.current = { code, at: now };
+              if (!same) void send(code);
+            }
+          }
+          timer = window.setTimeout(loop, 60);
+        };
+        void loop();
       } catch { setCamError(true); setOn(false); }
     })();
-    return () => { dead = true; clearInterval(timer); stream?.getTracks().forEach((t) => t.stop()); };
+    return () => { dead = true; clearTimeout(timer); stream?.getTracks().forEach((t) => t.stop()); };
   }, [on, send]);
 
   return (
     <div className="ck">
       <div className="ck-points" role="group" aria-label="What are you scanning for">
-        {points.map((p) => (
+        {pts.map((p) => (
           <button key={p.key} type="button" className={`ab ${p.key === point ? "ab-pri" : "ab-ghost"}`} aria-pressed={p.key === point}
             onClick={() => { setPoint(p.key); setRes(null); last.current.code = ""; }}>{p.label} {p.done}/{p.expected}</button>
         ))}
@@ -74,7 +100,7 @@ export function Scanner({ points }: { points: Point[] }) {
       <div className={`ck-result ${res?.result ?? ""}`} role="status">
         {res ? <><b>{TEXT[res.result]}</b>{res.name && <span>{res.name}, {res.team}</span>}
           {res.max !== undefined && <span>{res.per_team ? "Team pool: " : ""}{res.used} of {res.max} used</span>}
-          {res.result === "ok" && <button type="button" className="ab ab-ghost ab-sm" onClick={async () => { setRes(await undoScan(sent.current, point)); }}>Undo this scan</button>}</>
+          {res.result === "ok" && <button type="button" className="ab ab-ghost ab-sm" onClick={() => void call("undo_scan", sent.current)}>Undo this scan</button>}</>
           : <span>Ready to scan</span>}
       </div>
       <video ref={video} className="ck-video" playsInline muted hidden={!on} />
