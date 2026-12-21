@@ -130,7 +130,7 @@ export default async function Portal({ searchParams }: { searchParams: Promise<{
       <PortalHero first={(mine?.full_name ?? me.full_name).split(" ")[0]} team={team.name} regn={team.regn_id} theme={`${team.theme} · ${THEME_NAMES[team.theme]}`} status={team.status} stage={stage} />
 
       {confirmed && fb?.open && !fb.submitted && <FeedbackForm />}
-      {confirmed && fb?.submitted && <section className="pr-card"><p className="pr-ok"><b>Thank you for your feedback.</b> It helps us make the next CircuitX better.</p></section>}
+      {confirmed && fb?.submitted && <section className="pr-card"><p className="pr-ok"><b>Thank you for your feedback.</b> It helps us make the next CircuitX better. Your Participation E-Certificate will be made available soon.</p></section>}
 
       {typeof myCode === "string" && myCode && (
         <MyPass code={myCode} name={mine?.full_name ?? me.full_name} team={team.name} theme={team.theme} role={mine?.is_leader ? "Team leader" : "Team member"} />

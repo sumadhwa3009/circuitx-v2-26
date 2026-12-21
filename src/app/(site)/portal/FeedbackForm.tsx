@@ -6,7 +6,7 @@ import { Spinner } from "@/components/ui/Spinner";
 
 const RATINGS = [
   ["overall", "Overall experience"], ["organisation", "How well the event was organised"], ["venue", "Venue and facilities"],
-  ["food", "Food and refreshments"], ["freedom", "Choosing your own problem (no problem statements)"], ["support", "Help from organisers and volunteers"],
+  ["food", "Food and refreshments"], ["freedom", "Choosing your own problem (no problem statements)"], ["xfactor", "X-Factor Idea and Implementation"], ["support", "Help from organisers and volunteers"],
 ] as const;
 
 export function FeedbackForm() {
@@ -19,21 +19,23 @@ export function FeedbackForm() {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (RATINGS.some(([k]) => !v[k]) || !again) { setErr("Please rate every line and answer the last question."); return; }
+    if (RATINGS.some(([k]) => !v[k]) || !again) { setErr("Please rate every line and answer the questions."); return; }
     setBusy(true); setErr(null);
     const { data, error } = await createClient().rpc("submit_feedback", { p: { ...v, would_return: again, ...t } });
     setBusy(false);
     if (error) setErr("Could not save your feedback. Please try again.");
     else if (data === "closed") setErr("Feedback is not open right now.");
-    else router.refresh(); // 'ok' or 'already': the portal then shows the thank-you
+    else if (data !== "ok" && data !== "already") setErr("Your feedback could not be accepted. Please refresh and try again.");
+    else router.refresh(); // the portal then shows the thank-you
   }
 
   return (
     <section className="pr-card fb">
       <p className="pr-code">Required</p>
       <h2>How was CircuitX&apos;26?</h2>
-      <p className="pr-muted">Takes about 2 minutes. Every participant fills this in on their own. Organisers can see who submitted.</p>
+      <p className="pr-muted">Takes about 2 minutes. Every participant fills this in on their own. Feedback will help improve future events.</p>
       <form onSubmit={submit} className="fb-form" noValidate>
+        <p className="fb-hint">1 = poor, 5 = excellent</p>
         {RATINGS.map(([k, label]) => (
           <div key={k} role="radiogroup" aria-label={label} className="fb-row">
             <span>{label}</span>
@@ -44,7 +46,6 @@ export function FeedbackForm() {
             </span>
           </div>
         ))}
-        <p className="fb-hint">1 = poor, 5 = excellent</p>
         <div role="radiogroup" aria-label="Would you attend CircuitX again" className="fb-row">
           <span>Would you attend CircuitX again?</span>
           <span className="fb-stars">
@@ -53,9 +54,9 @@ export function FeedbackForm() {
             ))}
           </span>
         </div>
-        <label>What did you like most? <small>Optional</small><textarea rows={3} maxLength={1000} value={t.liked} onChange={(e) => setT({ ...t, liked: e.target.value })} /></label>
-        <label>What should we improve? <small>Optional</small><textarea rows={3} maxLength={1000} value={t.improve} onChange={(e) => setT({ ...t, improve: e.target.value })} /></label>
-        <label>Anything else? <small>Optional</small><textarea rows={2} maxLength={1000} value={t.comments} onChange={(e) => setT({ ...t, comments: e.target.value })} /></label>
+        <label>What did you like most?<textarea rows={3} maxLength={1000} value={t.liked} onChange={(e) => setT({ ...t, liked: e.target.value })} /></label>
+        <label>What should we improve?<textarea rows={3} maxLength={1000} value={t.improve} onChange={(e) => setT({ ...t, improve: e.target.value })} /></label>
+        <label>Anything else?<textarea rows={2} maxLength={1000} value={t.comments} onChange={(e) => setT({ ...t, comments: e.target.value })} /></label>
         {err && <p className="pr-fail" role="alert">{err}</p>}
         <button className="btn btn-go" type="submit" disabled={busy} aria-busy={busy}><span>{busy && <Spinner />}{busy ? "Submitting…" : "Submit feedback"}</span></button>
       </form>

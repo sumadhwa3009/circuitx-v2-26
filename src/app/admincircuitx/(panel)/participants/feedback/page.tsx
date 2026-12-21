@@ -4,13 +4,13 @@ import { ActionForm, SubmitButton } from "@/components/ui/ActionForm";
 import { setFeedbackOpen } from "./actions";
 
 type Resp = {
-  participant_id: string; r_overall: number; r_organisation: number; r_venue: number; r_food: number; r_freedom: number; r_support: number;
+  participant_id: string; r_overall: number; r_organisation: number; r_venue: number; r_food: number; r_freedom: number; r_xfactor: number | null; r_support: number;
   would_return: string; liked: string | null; improve: string | null; comments: string | null; submitted_at: string;
   participants: { full_name: string; participant_teams: { name: string; theme: string } | null } | null;
 };
 type Person = { id: string; full_name: string; phone: string; participant_teams: { name: string; status: string; fee_status: string; is_test: boolean } | null };
 
-const KEYS = [["r_overall", "Overall"], ["r_organisation", "Organisation"], ["r_venue", "Venue"], ["r_food", "Food"], ["r_freedom", "Own problem"], ["r_support", "Support"]] as const;
+const KEYS = [["r_overall", "Overall"], ["r_organisation", "Organisation"], ["r_venue", "Venue"], ["r_food", "Food"], ["r_freedom", "Own problem"], ["r_xfactor", "X-Factor"], ["r_support", "Support"]] as const;
 const when = (iso: string) => new Date(iso).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true });
 
 export default async function Feedback({ searchParams }: { searchParams: Promise<{ error?: string; saved?: string }> }) {
@@ -28,8 +28,10 @@ export default async function Feedback({ searchParams }: { searchParams: Promise
     return t && !t.is_test && t.status !== "withdrawn" && (t.status === "confirmed" || t.fee_status === "paid" || t.fee_status === "waived");
   });
   const pending = expected.filter((p) => !done.has(p.id));
-  const avg = (k: (typeof KEYS)[number][0]) => (resp.length ? (resp.reduce((n, r) => n + r[k], 0) / resp.length).toFixed(1) : "-");
-  const again = (v: string) => resp.filter((r) => r.would_return === v).length;
+  const avg = (k: (typeof KEYS)[number][0]) => {
+    const values = resp.map((r) => r[k]).filter((v): v is number => typeof v === "number");
+    return values.length ? (values.reduce((n, v) => n + v, 0) / values.length).toFixed(1) : "-";
+  };
 
   return (
     <>
@@ -54,7 +56,6 @@ export default async function Feedback({ searchParams }: { searchParams: Promise
       <div className="astats mb">
         <div className="astat good"><span>Responses</span><b>{resp.length}/{expected.length}</b></div>
         {KEYS.map(([k, l]) => <div className="astat" key={k}><span>{l} (avg of 5)</span><b>{avg(k)}</b></div>)}
-        <div className="astat"><span>Attend again</span><b>{again("yes")}Y {again("maybe")}M {again("no")}N</b></div>
       </div>
 
       {resp.length === 0 ? <div className="acard pt-empty"><p>No responses yet.</p></div> : (
@@ -65,7 +66,7 @@ export default async function Feedback({ searchParams }: { searchParams: Promise
               {resp.map((r) => (
                 <tr key={r.participant_id}>
                   <td><b>{r.participants?.full_name}</b></td><td>{r.participants?.participant_teams?.name}</td>
-                  {KEYS.map(([k]) => <td key={k}>{r[k]}</td>)}
+                  {KEYS.map(([k]) => <td key={k}>{r[k] ?? "-"}</td>)}
                   <td>{r.would_return}</td><td>{r.liked ?? "-"}</td><td>{r.improve ?? "-"}</td><td>{r.comments ?? "-"}</td><td>{when(r.submitted_at)}</td>
                 </tr>
               ))}
