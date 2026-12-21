@@ -61,7 +61,7 @@ export function ExportPayments() {
             t.participants.find((m) => m.id === p.ieee_participant_id)?.full_name ?? "",
             p.reviewed_by ?? "", when(p.reviewed_at), p.review_note ?? ""]);
           const link = row.getCell(15);
-          link.value = { text: "Open receipt", hyperlink: `${location.origin}/admincircuitx/participants/payments/receipt/${p.id}` };
+          link.value = { text: "Open receipt", hyperlink: `${location.origin}/receipt/${p.id}` };
           link.font = { color: { argb: "FF0563C1" }, underline: true };
           row.alignment = { vertical: "top", wrapText: true };
           try {

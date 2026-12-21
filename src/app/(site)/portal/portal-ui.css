@@ -31,3 +31,18 @@
 .xf .pr-code { color: var(--ember); }
 .xf h2 { font-size: clamp(1.8rem, 4.6vw, 2.8rem); }
 .xf p:not(.pr-code):not(.pr-muted) { font-size: 1.1rem; color: #e8eef6; }
+
+.fb { border-top-color: var(--emerald); }
+.fb .pr-code { color: var(--amber); }
+.fb-form { display: grid; gap: 14px; width: 100%; }
+.fb-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,.1); color: #fff; font-weight: 600; }
+.fb-stars { display: flex; gap: 6px; }
+.fb-stars button { min-width: 44px; min-height: 44px; border: 0; cursor: pointer; color: #fff; background: rgba(255,255,255,.08); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.28); font: 700 1rem/1 var(--f-mono); transition: background .2s, color .2s; }
+.fb-stars button.wide { padding: 0 14px; }
+.fb-stars button:hover { box-shadow: inset 0 0 0 1.5px var(--amber); }
+.fb-stars button.on { background: var(--emerald); color: var(--night); box-shadow: none; }
+.fb-hint { color: var(--steel); font-size: .85rem; }
+.fb-form label { display: grid; gap: 6px; font-weight: 600; color: #fff; }
+.fb-form label small { font-weight: 400; color: var(--steel); }
+.fb-form textarea { padding: 10px 12px; border: 1.5px solid rgba(255,255,255,.28); background: rgba(4,6,26,.7); color: #fff; font: inherit; resize: vertical; }
+.fb-form textarea:focus { outline: 2px solid var(--amber); outline-offset: 1px; }

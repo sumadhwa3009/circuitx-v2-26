@@ -1,0 +1,27 @@
+import { NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+
+export const dynamic = "force-dynamic";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const headers = { "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow", "Referrer-Policy": "no-referrer" };
+
+/**
+ * Shareable receipt link: anyone who has the link can open that one receipt (for the accounts department).
+ * The payment ID is a random UUID, so links cannot be guessed. The server-only secret key never reaches the browser.
+ * Each visit gets a fresh signed URL that expires after 2 minutes.
+ */
+export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  if (!UUID.test(id)) return new NextResponse("Not found", { status: 404, headers });
+
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!key) return new NextResponse("Receipt links are not set up", { status: 503, headers });
+  const sb = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, key, { auth: { persistSession: false, autoRefreshToken: false } });
+
+  const { data: pay } = await sb.from("fee_payments").select("receipt_path").eq("id", id).maybeSingle();
+  if (!pay) return new NextResponse("Not found", { status: 404, headers });
+  const { data } = await sb.storage.from("payment-receipts").createSignedUrl(pay.receipt_path, 120);
+  if (!data?.signedUrl) return new NextResponse("Receipt not available", { status: 500, headers });
+  return NextResponse.redirect(data.signedUrl, { headers });
+}

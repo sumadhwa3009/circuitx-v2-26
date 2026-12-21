@@ -15,6 +15,7 @@ import { FeeForm } from "./FeeForm";
 import { ParticipantDetailsForm } from "./ParticipantDetailsForm";
 import { PortalHero } from "./PortalHero";
 import { MyPass } from "./MyPass";
+import { FeedbackForm } from "./FeedbackForm";
 import { XFactorCard, type XF } from "./XFactorCard";
 import "./portal.css";
 import "./portal-ui.css";
@@ -107,6 +108,7 @@ export default async function Portal({ searchParams }: { searchParams: Promise<{
   // only the signed-in person's own pass is ever fetched
   const { data: myCode } = confirmed ? await supabase.rpc("my_pass") : { data: null };
   const { data: xf } = confirmed ? await supabase.rpc("my_xfactor") : { data: null }; // hidden by the database until the reveal
+  const { data: fb } = confirmed ? await supabase.rpc("feedback_state") : { data: null };
   const stage = team.status === "waitlisted" || team.status === "withdrawn" ? 0 : confirmed ? 4 : active?.status === "pending" ? 2 : 1;
 
   const open = !!set?.is_open && (!set.closes_at || Date.parse(set.closes_at) > Date.now());
@@ -126,6 +128,9 @@ export default async function Portal({ searchParams }: { searchParams: Promise<{
       <div className="pr-user"><span>Signed in as <b>{user.email}</b></span><PortalSignOut /></div>
 
       <PortalHero first={(mine?.full_name ?? me.full_name).split(" ")[0]} team={team.name} regn={team.regn_id} theme={`${team.theme} · ${THEME_NAMES[team.theme]}`} status={team.status} stage={stage} />
+
+      {confirmed && fb?.open && !fb.submitted && <FeedbackForm />}
+      {confirmed && fb?.submitted && <section className="pr-card"><p className="pr-ok"><b>Thank you for your feedback.</b> It helps us make the next CircuitX better.</p></section>}
 
       {typeof myCode === "string" && myCode && (
         <MyPass code={myCode} name={mine?.full_name ?? me.full_name} team={team.name} theme={team.theme} role={mine?.is_leader ? "Team leader" : "Team member"} />
