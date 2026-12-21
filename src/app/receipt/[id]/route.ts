@@ -21,13 +21,16 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const { id } = await params;
   if (!UUID.test(id)) return new NextResponse("Not found", { status: 404, headers });
 
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim(); // stray spaces or a line break from pasting would make the key invalid
   if (!key) return new NextResponse("Receipt links are not set up", { status: 503, headers });
   if (!isSecretKey(key)) return new NextResponse("SUPABASE_SERVICE_ROLE_KEY is not the secret key. Use the secret / service_role key, not the publishable or anon key.", { status: 503, headers });
-  const sb = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, key, { auth: { persistSession: false, autoRefreshToken: false } });
+  const sb = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!.trim(), key, { auth: { persistSession: false, autoRefreshToken: false } });
 
   const { data: pay, error } = await sb.from("fee_payments").select("receipt_path").eq("id", id).maybeSingle();
-  if (error) return new NextResponse("Could not look up the receipt. Check the Supabase URL and secret key in Vercel.", { status: 500, headers });
+  if (error) {
+    console.error("[receipt] lookup failed:", error.code, error.message);
+    return new NextResponse(`Could not look up the receipt. Check the Supabase URL and secret key in Vercel. (${error.message})`, { status: 500, headers });
+  }
   if (!pay) return new NextResponse("Not found", { status: 404, headers });
   const { data } = await sb.storage.from("payment-receipts").createSignedUrl(pay.receipt_path, 120);
   if (!data?.signedUrl) return new NextResponse("Receipt not available", { status: 500, headers });
